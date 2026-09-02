@@ -1,0 +1,9 @@
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/images/affhan-logo-padded.png
+  android_12:
+    color: "#FFFFFF"
+    image: assets/images/affhan-logo-padded.png
+  android: true
+  ios: false
+  web: false

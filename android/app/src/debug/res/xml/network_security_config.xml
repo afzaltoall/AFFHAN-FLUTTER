@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cleartext HTTP, for the local development backend only.
+
+  This file lives in src/debug/, so it is compiled into debug builds and does
+  not exist in a release build at all. A release APK therefore keeps Android's
+  default policy, where every cleartext request is refused.
+
+  The alternative — android:usesCleartextTraffic="true" on <application> —
+  would permit unencrypted traffic to *every* host the app talks to, which on
+  a hostile network means any of them can be intercepted or rewritten. This
+  permits exactly one address instead.
+
+  Everything else, including https://affhan.com, is untouched: it is not
+  listed here, so it continues to require TLS and to enforce certificate
+  validation as normal.
+-->
+<network-security-config>
+    <!-- The development PC on the office LAN. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.88.21</domain>
+        <!-- The host machine as seen from an Android emulator, so the same
+             debug build works there without another edit. -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

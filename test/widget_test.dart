@@ -1,30 +1,54 @@
-// This is a basic Flutter widget test.
+// Widget tests for the AFFHAN app.
 //
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// These replace the generated counter test, which referenced a MyApp class
+// that no longer exists and so broke `flutter analyze` outright.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:affhan_app/main.dart';
+import 'package:affhan_app/screens/home_screen.dart';
+import 'package:affhan_app/widgets/product_card.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('splash shows the logo, then hands over to the home screen',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const AffhanApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Splash first: the mark, and no home content yet.
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    // Past the minimum visible window and the transition.
+    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('home screen carries the hero copy and the catalogue grid',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('from one trusted partner'), findsOneWidget);
+    expect(find.text('GLOBAL B2B SOURCING MARKETPLACE'), findsOneWidget);
+    expect(find.text('Explore the Latest Global Inventory'), findsOneWidget);
+    expect(find.text('What are you sourcing today?'), findsOneWidget);
+    expect(find.byType(ProductCard), findsWidgets);
+  });
+
+  testWidgets('no product card offers a price or a cart',
+      (WidgetTester tester) async {
+    // The business model is inquiry-only. This guards the rule at the UI
+    // layer: if a price or a basket ever appears on a card, this fails.
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pump();
+
+    expect(find.textContaining(RegExp(r'[$₹€£]\s*\d')), findsNothing);
+    expect(find.byIcon(Icons.shopping_cart), findsNothing);
+    expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+    expect(find.byIcon(Icons.add_shopping_cart), findsNothing);
+    expect(find.text('Inquire Now'), findsWidgets);
   });
 }

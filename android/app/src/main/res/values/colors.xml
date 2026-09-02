@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The splash ground. Same teal as the Dart splash that follows it, so
+         the handover from the native launch screen to Flutter is invisible.
+         White here produced a white-to-teal flash on every cold start. -->
+    <color name="splash_background">#245B6D</color>
+</resources>

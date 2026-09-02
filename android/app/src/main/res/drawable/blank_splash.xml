@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A completely transparent, correctly sized vector for Android 12+ splash screen.
+     Android 12+ rejects 1x1 or invalid shapes and falls back to the app icon.
+     This valid 288dp vector ensures the native splash remains completely blank 
+     so the Dart SplashScreen can seamlessly handle the logo animation. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M0,0 h288 v288 h-288 z" />
+</vector>
