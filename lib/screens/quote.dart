@@ -158,7 +158,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         ]),
       ),
       Flexible(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 4, 18, 18), children: [
+        child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(18, 4, 18, 18 + MediaQuery.viewPaddingOf(context).bottom), children: [
           if (p != null)
             Container(
               padding: const EdgeInsets.all(10),
@@ -310,6 +310,7 @@ class _CountrySheetState extends State<_CountrySheet> {
         ),
         Expanded(
           child: ListView.builder(
+            padding: EdgeInsets.only(bottom: 8 + MediaQuery.viewPaddingOf(context).bottom),
             itemCount: list.length,
             itemBuilder: (context, i) => ListTile(
               leading: Text(list[i].flag, style: const TextStyle(fontSize: 22)),

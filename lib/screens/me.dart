@@ -297,7 +297,7 @@ Future<void> _editSheet(BuildContext context, {required String title, String? no
         builder: (context, set) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               const SheetHandle(),
               Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: C.s900)),
@@ -446,7 +446,22 @@ Future<void> editPassword(BuildContext context) {
   final current = TextEditingController();
   final next = TextEditingController();
   return _editSheet(context, title: has ? 'Change password' : 'Set a password', note: has ? null : 'Then you can sign in with your email as well as with Google.', fields: (_) => [
-        if (has) ...[Field(label: 'Current password', required: true, controller: current, obscure: true, autofill: const [AutofillHints.password]), const SizedBox(height: 14)],
+        if (has) ...[
+          Field(label: 'Current password', required: true, controller: current, obscure: true, autofill: const [AutofillHints.password]),
+          // No way out of this form for someone who has forgotten it (the owner, 2026-10-16): the emailed-code reset,
+          // the address already in.
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: Session.I.user?.email ?? '')));
+              },
+              child: const Text('Forgot your current password?'),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
         Field(label: 'New password', required: true, controller: next, obscure: true, hint: 'At least 8 characters', autofill: const [AutofillHints.newPassword]),
       ], save: () {
     final problem = passwordProblem(next.text);

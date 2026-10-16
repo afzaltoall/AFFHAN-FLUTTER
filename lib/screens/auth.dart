@@ -192,7 +192,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: pageBar('Reset your password'),
-      body: ListView(padding: const EdgeInsets.all(24), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
         Text(['Enter the email on your account and we will send you a 6-digit code.', 'Enter the code we sent to ${_email.text.trim()}.', 'Choose your new password.'][_step], style: const TextStyle(fontSize: 15, height: 1.5, color: C.s600)),
         if (_info != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_info!, style: const TextStyle(fontSize: 13.5, color: C.brandDark, fontWeight: FontWeight.w600))),
         const SizedBox(height: 20),

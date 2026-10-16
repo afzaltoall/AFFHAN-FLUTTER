@@ -85,7 +85,7 @@ class _ProductListState extends State<_ProductList> {
               : _items!.isEmpty
                   ? EmptyState(icon: Icons.inventory_2_outlined, title: widget.empty.$1, text: widget.empty.$2)
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                      padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + MediaQuery.viewPaddingOf(context).bottom),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
                       itemCount: _items!.length,
                       itemBuilder: (context, i) {
@@ -129,7 +129,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
               : _rows!.isEmpty
                   ? EmptyState(icon: Icons.directions_boat_outlined, title: 'No shipments yet', text: 'Freight quotes you request from AFFHAN Shipping appear here.', action: 'Get a freight quote', onAction: () => openWeb(context, '/shipping/'))
                   : ListView.separated(
-                      padding: const EdgeInsets.all(14),
+                      padding: EdgeInsets.fromLTRB(14, 14, 14, 14 + MediaQuery.viewPaddingOf(context).bottom),
                       itemCount: _rows!.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, i) {
@@ -199,7 +199,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: pageBar('About Us'),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
         const Text('AFFHAN INTERNATIONAL PVT LTD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: C.brandDark)),
         const SizedBox(height: 8),
         const Text('Sourcing from China, since $kFoundedYear', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
@@ -240,7 +240,7 @@ class CareersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: pageBar('Careers'),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
         const Text('Find your place in the crossing', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
         const SizedBox(height: 14),
         const Text('Real ownership from day one. Learn the craft of sourcing, QC and freight from a team that has been shipping since 2000 — and rise as fast as your ambition. What you can do matters more than where you studied.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
@@ -268,7 +268,7 @@ class ContactScreen extends StatelessWidget {
     final head = kOffices.first;
     return Scaffold(
       appBar: pageBar('Help & Contact'),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
         const Text('Talk to the sourcing team', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
         const SizedBox(height: 12),
         const Text('Tell us what you need and the quantity. We come back with a quote based on your specification — there is no price list, because what a thing costs depends on what you are asking for.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),

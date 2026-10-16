@@ -231,7 +231,9 @@ class _RightPaneState extends State<_RightPane> {
             (context, i) {
               if (i >= _products.length) return const CardSkeleton();
               final p = _products[i];
-              return PlainProductCard(product: p, width: 130, onTap: () => showQuote(context, product: p));
+              // The product's own page first, to look at it, as everywhere else in the app (the owner, 2026-10-16:
+              // straight to the quote form left no way to inspect the product); Inquire Now is at its foot.
+              return PlainProductCard(product: p, width: 130, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
             },
             childCount: _products.isEmpty && !_done ? 4 : _products.length,
           ),
@@ -416,7 +418,7 @@ class _CategoryPageState extends State<CategoryPage> {
               ? const LoadingRow()
               : _done
                   ? Container(
-                      margin: const EdgeInsets.fromLTRB(14, 24, 14, 32),
+                      margin: EdgeInsets.fromLTRB(14, 24, 14, 32 + MediaQuery.viewPaddingOf(context).bottom),
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
                       decoration: BoxDecoration(color: C.s50, borderRadius: BorderRadius.circular(14)),
                       child: Column(children: [
@@ -431,7 +433,7 @@ class _CategoryPageState extends State<CategoryPage> {
                         ),
                       ]),
                     )
-                  : const SizedBox(height: 24),
+                  : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom),
         ),
       ]),
     );

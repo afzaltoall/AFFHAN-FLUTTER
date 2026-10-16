@@ -322,7 +322,7 @@ class _FamiliesHeader extends SliverPersistentHeaderDelegate {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SheetHandle(),
             Flexible(
-              child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(8, 0, 8, 16), children: [
+              child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(8, 0, 8, 16 + MediaQuery.viewPaddingOf(context).bottom), children: [
                 for (final r in rows)
                   InkWell(
                     borderRadius: BorderRadius.circular(16),

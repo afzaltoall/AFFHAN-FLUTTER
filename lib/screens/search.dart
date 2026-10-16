@@ -52,6 +52,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Map<String, dynamic>? _assist;
   List<String> _recent = [];
   List<Hint> _popular = [];
+  List<CategoryNode>? _tree;
   String? _query;
 
   @override
@@ -61,6 +62,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted) setState(() => _recent = p.getStringList('recent_searches') ?? []);
     });
     Catalogue.hints().then((h) => mounted ? setState(() => _popular = h) : null);
+    Catalogue.tree().then((t) => mounted ? setState(() => _tree = t) : null);
     if (widget.initial.isNotEmpty) _suggest(widget.initial);
   }
 
@@ -138,90 +140,221 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// What the engine understood, and what it would show, while typing.
+  /// While typing, in the website's order (SearchAssist): what it understood; the searches it completes, first;
+  /// the best category with its kinds; the other categories; the top products; then all the results, or the
+  /// offer to source it.
   Widget _typing(Map<String, dynamic> j) {
     final intent = (j['intent'] as Map?) ?? const {};
+    final typed = _q.text.trim();
     final corrected = intent['corrected'] as String?;
     final original = intent['original'] as String?;
+    final wasCorrected = corrected != null && original != null && corrected.toLowerCase() != original.toLowerCase();
     final budget = (intent['budget'] as Map?)?['label'] as String?;
-    final quantity = intent['quantity'];
-    final products = ((j['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).take(8).toList();
-    final cats = ((j['categories'] as List?) ?? const []).map(_Cat.from).take(5).toList();
-    final completions = ((j['completions'] as List?) ?? const []).map((e) => '$e').take(8).toList();
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-      if (corrected != null && original != null && corrected.toLowerCase() != original.toLowerCase())
-        InkWell(
-          onTap: () => _go(corrected),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Text.rich(TextSpan(text: 'Did you mean ', style: const TextStyle(color: C.s600), children: [TextSpan(text: corrected, style: const TextStyle(fontWeight: FontWeight.w800, color: C.brandDark, decoration: TextDecoration.underline)), const TextSpan(text: '?')]), style: const TextStyle(fontSize: 15)),
-          ),
-        ),
-      if (budget != null || quantity != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Wrap(spacing: 8, children: [
-            if (budget != null) _Pill(icon: Icons.sell_outlined, text: budget),
-            if (quantity is Map && quantity['label'] is String) _Pill(icon: Icons.inventory_2_outlined, text: quantity['label'] as String),
+    final quantity = (intent['quantity'] as Map?)?['label'] as String?;
+    final completions = ((j['completions'] as List?) ?? const []).map((e) => '$e').take(7).toList();
+    final primary = ((intent['primary'] as List?) ?? const []).map(_Cat.from).toList();
+    final listed = ((j['categories'] as List?) ?? const []).map(_Cat.from).toList();
+    final products = ((j['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).take(6).toList();
+    final best = primary.isEmpty ? null : primary.first;
+    final bestNode = best == null || _tree == null ? null : findNode(_tree!, best.id);
+    final bestImage = best == null ? null : (listed.where((c) => c.id == best.id).firstOrNull?.image ?? bestNode?.displayThumbnail);
+    final kinds = bestNode == null ? const <CategoryNode>[] : bestNode.children.where((k) => k.recursiveProductCount > 0).take(6).toList();
+    final also = listed.where((c) => c.id != best?.id).take(4).toList();
+    int? countOf(String id) => _tree == null ? null : findNode(_tree!, id)?.recursiveProductCount;
+
+    return ListView(padding: EdgeInsets.fromLTRB(12, 10, 12, 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
+      if (wasCorrected || budget != null || quantity != null)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), gradient: LinearGradient(colors: [C.brand.withValues(alpha: 0.08), C.brand.withValues(alpha: 0)])),
+          child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const Text('We read this as', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: C.brandDark)),
+            _Tag(icon: wasCorrected ? Icons.spellcheck_rounded : null, text: (intent['text'] as String?) ?? typed, bg: Colors.white, fg: C.s800, ring: C.s200),
+            if (budget != null) _Tag(icon: Icons.account_balance_wallet_outlined, text: budget, bg: const Color(0xFFFFFBEB), fg: const Color(0xFF92400E), ring: const Color(0xFFFDE68A)),
+            if (quantity != null) _Tag(icon: Icons.inventory_2_outlined, text: quantity, bg: const Color(0xFFECFDF5), fg: const Color(0xFF065F46), ring: const Color(0xFFA7F3D0)),
+            if (wasCorrected) Text('(you typed "$original")', style: const TextStyle(fontSize: 12.5, color: C.s500)),
+            if (budget != null) const SizedBox(width: double.infinity, child: Text('Prices are quoted to order: your budget goes with your request, and we source within it.', style: TextStyle(fontSize: 11.5, color: C.s500))),
           ]),
         ),
-      if (products.isNotEmpty) ...[
-        const _Head('Products'),
-        SizedBox(
-          height: 150,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: products.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) => SizedBox(
-              width: 104,
-              child: PlainProductCard(product: products[i], width: 104, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: products[i])))),
-            ),
+      for (final c in completions)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _go(c),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 11, 2, 11),
+            child: Row(children: [
+              const Icon(Icons.search_rounded, size: 18, color: C.s400),
+              const SizedBox(width: 12),
+              Expanded(child: _completion(c, typed)),
+              InkResponse(
+                radius: 20,
+                onTap: () {
+                  _q.text = '$c ';
+                  _q.selection = TextSelection.collapsed(offset: _q.text.length);
+                  _suggest(_q.text);
+                },
+                child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.north_west_rounded, size: 17, color: C.s400)),
+              ),
+            ]),
           ),
         ),
-      ],
-      if (cats.isNotEmpty) ...[
-        const _Head('Categories'),
-        for (final c in cats)
-          ListTile(
-            leading: ClipOval(child: SizedBox(width: 38, height: 38, child: NetImg(c.image, width: 38))),
-            title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: c.parent == null ? null : Text('in ${c.parent}', style: const TextStyle(fontSize: 12.5)),
-            trailing: const Icon(Icons.chevron_right_rounded, color: C.s400),
+      if (best != null)
+        Container(
+          margin: const EdgeInsets.only(top: 6, bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: C.brand.withValues(alpha: 0.18)),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brand.withValues(alpha: 0.07), Colors.white, Colors.white]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _openCategory(best.id),
+              child: Row(children: [
+                SizedBox(width: 56, height: 56, child: NetImg(bestImage, width: 56, radius: 12)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('BEST MATCH', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: C.brandDark)),
+                    const SizedBox(height: 2),
+                    Text(best.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w800, color: C.s900)),
+                    const SizedBox(height: 2),
+                    Text(['${_count.format(best.total > 0 ? best.total : (countOf(best.id) ?? 0))} products', if (best.parent != null) 'in ${best.parent}'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.s500)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: C.brand),
+              ]),
+            ),
+            if (kinds.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final k in kinds)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () => openCategory(context, k),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.s200)),
+                      child: Text.rich(TextSpan(text: k.name, children: [TextSpan(text: '  ${_count.format(k.recursiveProductCount)}', style: const TextStyle(fontWeight: FontWeight.w500, color: C.s400))]), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.s700)),
+                    ),
+                  ),
+              ]),
+            ],
+          ]),
+        ),
+      if (also.isNotEmpty) ...[
+        _Head(best != null ? 'Also in' : 'Categories'),
+        for (final c in also)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
             onTap: () => _openCategory(c.id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+              child: Row(children: [
+                SizedBox(width: 36, height: 36, child: NetImg(c.image, width: 36, radius: 10)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(text: c.name, children: [if (c.parent != null) TextSpan(text: '   IN ${c.parent!.toUpperCase()}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400))]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.s800),
+                  ),
+                ),
+                if (countOf(c.id) != null) Text(_count.format(countOf(c.id)), style: const TextStyle(fontSize: 11.5, color: C.s400)),
+              ]),
+            ),
           ),
       ],
-      if (completions.isNotEmpty) ...[
-        const _Head('Searches'),
-        for (final c in completions)
-          ListTile(
-            leading: const Icon(Icons.search_rounded, color: C.s400, size: 20),
-            title: _highlight(c, _q.text.trim()),
-            trailing: IconButton(icon: const Icon(Icons.north_west_rounded, size: 18, color: C.s400), onPressed: () {
-              _q.text = '$c ';
-              _q.selection = TextSelection.collapsed(offset: _q.text.length);
-              _suggest(_q.text);
-            }),
-            onTap: () => _go(c),
-          ),
+      if (products.isNotEmpty) ...[
+        const Divider(height: 20, color: C.s100),
+        const _Head('Top matches'),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          childAspectRatio: 2.6,
+          crossAxisSpacing: 4,
+          children: [
+            for (final p in products)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(children: [
+                    SizedBox(width: 48, height: 48, child: NetImg(p.imageUrl, width: 48, radius: 10)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w700, color: C.s800)),
+                        if (p.category != null) Text(p.category!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+          ],
+        ),
       ],
-      ListTile(leading: const Icon(Icons.manage_search_rounded, color: C.brandDark), title: Text('Search for "${_q.text.trim()}"', style: const TextStyle(fontWeight: FontWeight.w700, color: C.brandDark)), onTap: () => _go(_q.text)),
+      const Divider(height: 20, color: C.s100),
+      InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _go(typed),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(children: [
+            const Icon(Icons.search_rounded, size: 18, color: C.brandDark),
+            const SizedBox(width: 10),
+            Expanded(child: Text.rich(TextSpan(text: 'See all results for ', children: [TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 14, color: C.s600))),
+            const Icon(Icons.keyboard_return_rounded, size: 16, color: C.s400),
+          ]),
+        ),
+      ),
+      InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => showQuote(context, lookingFor: typed),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(children: [
+            Icon(Icons.handshake_outlined, size: 18, color: C.brandDark),
+            SizedBox(width: 10),
+            Expanded(child: Text("Not quite it? We'll source it for you", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.brandDark))),
+            Icon(Icons.chevron_right_rounded, size: 18, color: C.brandDark),
+          ]),
+        ),
+      ),
     ]);
   }
 
-  Widget _highlight(String text, String typed) {
-    final i = text.toLowerCase().indexOf(typed.toLowerCase());
-    if (typed.isEmpty || i < 0) return Text(text, style: const TextStyle(fontSize: 15));
-    return Text.rich(TextSpan(style: const TextStyle(fontSize: 15, color: C.s500), children: [
-      TextSpan(text: text.substring(0, i)),
-      TextSpan(text: text.substring(i, i + typed.length), style: const TextStyle(color: C.s900, fontWeight: FontWeight.w700)),
-      TextSpan(text: text.substring(i + typed.length)),
-    ]));
+  /// A completion as the website draws it: what was typed plain, what it adds in bold.
+  Widget _completion(String text, String typed) {
+    final words = text.split(' ');
+    final typedWords = typed.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
+    final spans = <TextSpan>[];
+    for (var i = 0; i < words.length; i++) {
+      final w = words[i];
+      final lw = w.toLowerCase();
+      final full = typedWords.contains(lw);
+      final prefix = typedWords.where((t) => lw.startsWith(t) && t.length < lw.length).fold<String>('', (a, t) => t.length > a.length ? t : a);
+      if (i > 0) spans.add(const TextSpan(text: ' '));
+      if (full) {
+        spans.add(TextSpan(text: w, style: const TextStyle(color: C.s600)));
+      } else if (prefix.isNotEmpty) {
+        spans.add(TextSpan(text: w.substring(0, prefix.length), style: const TextStyle(color: C.s600)));
+        spans.add(TextSpan(text: w.substring(prefix.length), style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900)));
+      } else {
+        spans.add(TextSpan(text: w, style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900)));
+      }
+    }
+    return Text.rich(TextSpan(children: spans), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15));
   }
 
   Widget _idle() {
-    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+    return ListView(padding: EdgeInsets.only(bottom: 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         child: InkWell(
@@ -277,17 +410,20 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: C.s500)));
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text});
-  final IconData icon;
+/// A tag in the "We read this as" line.
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.bg, required this.fg, required this.ring, this.icon});
   final String text;
+  final IconData? icon;
+  final Color bg, fg, ring;
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(99)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 15, color: const Color(0xFF047857)), const SizedBox(width: 5), Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF047857)))]),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99), border: Border.all(color: ring)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)], Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg))]),
       );
 }
+
 
 /// The results of a search, as the website's catalogue shows them: what was searched (put right when misspelt),
 /// how many, the categories it reaches to narrow by, then the products two across, more as the end nears.
@@ -397,7 +533,7 @@ class _SearchResultsState extends State<SearchResults> {
             }, childCount: _products.isEmpty ? 6 : _products.length),
           ),
         ),
-        SliverToBoxAdapter(child: _loading && _products.isNotEmpty ? const LoadingRow() : const SizedBox(height: 24)),
+        SliverToBoxAdapter(child: _loading && _products.isNotEmpty ? const LoadingRow() : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom)),
       ],
     ]);
   }
