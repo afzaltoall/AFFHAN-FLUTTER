@@ -66,6 +66,13 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     _prefill();
   }
 
+  void _addQuestion(String q) {
+    if (_message.text.contains(q)) return;
+    final t = _message.text.trimRight();
+    _message.text = t.isEmpty ? q : '$t $q';
+    _message.selection = TextSelection.collapsed(offset: _message.text.length);
+  }
+
   /// What the account already knows, without overwriting anything typed.
   void _prefill() {
     final u = Session.I.user;
@@ -221,6 +228,15 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           ]),
           const SizedBox(height: 16),
           Field(label: 'Message / Requirements', controller: _message, lines: 3, hint: 'Any specific requirements, target price, or shipping preference?', capital: TextCapitalization.sentences),
+          const SizedBox(height: 8),
+          // Alibaba's quick questions on its inquiry form: a tap adds one to the message (they had been buttons on
+          // the product page, which the owner found read as generated, 2026-10-16).
+          ListenableBuilder(
+            listenable: _message,
+            builder: (context, _) => Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final q in _quickQuestions) _Quick(label: q.$1, on: _message.text.contains(q.$2), onTap: () => _addQuestion(q.$2)),
+            ]),
+          ),
           if (_note != null) ...[
             const SizedBox(height: 14),
             Container(
@@ -289,6 +305,31 @@ Future<Country?> pickCountry(BuildContext context, {bool dial = false}) => showM
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) => const _CountrySheet(),
     );
+
+/// The quick questions: what each tag says, and the question it adds.
+const _quickQuestions = [
+  ('Best price', 'What is your best price for my quantity?'),
+  ('Samples', 'Can I get a sample first?'),
+  ('Custom logo', 'Can you add my logo or make custom packaging?'),
+  ('Lead time', 'How long will production and delivery take?'),
+  ('Shipping cost', 'What will shipping to my country cost?'),
+];
+
+class _Quick extends StatelessWidget {
+  const _Quick({required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: on ? C.brand.withValues(alpha: 0.1) : C.tile, borderRadius: BorderRadius.circular(6)),
+          child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? C.brandDark : C.meInk)),
+        ),
+      );
+}
 
 class _CountrySheet extends StatefulWidget {
   const _CountrySheet();

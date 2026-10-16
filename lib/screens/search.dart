@@ -54,6 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<String> _recent = [];
   List<Hint> _popular = [];
   List<CategoryNode>? _tree;
+  Map<String, CategoryNode> _index = {};
   String? _query;
 
   @override
@@ -63,14 +64,20 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted) setState(() => _recent = p.getStringList('recent_searches') ?? []);
     });
     Catalogue.hints().then((h) => mounted ? setState(() => _popular = h) : null);
-    Catalogue.tree().then((t) => mounted ? setState(() => _tree = t) : null);
+    Catalogue.tree().then((t) {
+      if (!mounted) return;
+      setState(() {
+        _tree = t;
+        _index = indexTree(t);
+      });
+    });
     if (widget.initial.isNotEmpty) _suggest(widget.initial);
   }
 
   void _suggest(String v) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
-      if (v.trim().length < 2) return setState(() => _assist = null);
+      if (v.trim().isEmpty) return setState(() => _assist = null);
       try {
         final j = await Api.get('/search/suggestions/', query: {'q': v.trim()}) as Map<String, dynamic>;
         if (mounted && _q.text == v) setState(() => _assist = j);
@@ -137,7 +144,13 @@ class _SearchScreenState extends State<SearchScreen> {
           ]),
         ),
       ),
-      body: _query != null ? SearchResults(key: ValueKey(_query), query: _query!) : (_q.text.trim().length >= 2 && _assist != null ? _typing(_assist!) : _idle()),
+      body: _query != null
+          ? SearchResults(key: ValueKey(_query), query: _query!)
+          : _q.text.trim().isEmpty
+              ? _idle()
+              : _assist != null
+                  ? _typing(_assist!)
+                  : _instant(),
     );
   }
 
@@ -156,11 +169,12 @@ class _SearchScreenState extends State<SearchScreen> {
     final primary = ((intent['primary'] as List?) ?? const []).map(_Cat.from).toList();
     final listed = ((j['categories'] as List?) ?? const []).map(_Cat.from).toList();
     final products = ((j['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).take(6).toList();
-    final best = primary.isEmpty ? null : primary.first;
+    final understood = ((intent['text'] as String?) ?? '').trim().isNotEmpty;
+    final best = !understood || primary.isEmpty ? null : primary.first;
     final bestNode = best == null || _tree == null ? null : findNode(_tree!, best.id);
     final bestImage = best == null ? null : (listed.where((c) => c.id == best.id).firstOrNull?.image ?? bestNode?.displayThumbnail);
     final kinds = bestNode == null ? const <CategoryNode>[] : bestNode.children.where((k) => k.recursiveProductCount > 0).take(6).toList();
-    final also = listed.where((c) => c.id != best?.id).take(4).toList();
+    final also = understood ? listed.where((c) => c.id != best?.id).take(4).toList() : const <_Cat>[];
     int? countOf(String id) => _tree == null ? null : findNode(_tree!, id)?.recursiveProductCount;
 
     return ListView(padding: EdgeInsets.fromLTRB(12, 10, 12, 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
@@ -245,6 +259,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ],
           ]),
         ),
+      if (!understood) ..._startingSo(typed),
       if (also.isNotEmpty) ...[
         _Head(best != null ? 'Also in' : 'Categories'),
         for (final c in also)
@@ -302,33 +317,106 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ],
       const Divider(height: 20, color: C.s100),
-      InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _go(typed),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-          child: Row(children: [
-            const Icon(Icons.search_rounded, size: 18, color: C.brandDark),
-            const SizedBox(width: 10),
-            Expanded(child: Text.rich(TextSpan(text: 'See all results for ', children: [TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 14, color: C.s600))),
-            const Icon(Icons.keyboard_return_rounded, size: 16, color: C.s400),
-          ]),
-        ),
-      ),
-      InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => showQuote(context, lookingFor: typed),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-          child: Row(children: [
-            Icon(Icons.handshake_outlined, size: 18, color: C.brandDark),
-            SizedBox(width: 10),
-            Expanded(child: Text("Not quite it? We'll source it for you", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.brandDark))),
-            Icon(Icons.chevron_right_rounded, size: 18, color: C.brandDark),
-          ]),
-        ),
-      ),
+      ..._foot(typed),
     ]);
+  }
+
+  /// See all results, and the offer to source what is not listed.
+  List<Widget> _foot(String typed) => [
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _go(typed),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            child: Row(children: [
+              const Icon(Icons.search_rounded, size: 18, color: C.brandDark),
+              const SizedBox(width: 10),
+              Expanded(child: Text.rich(TextSpan(text: 'See all results for ', children: [TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 14, color: C.s600))),
+              const Icon(Icons.keyboard_return_rounded, size: 16, color: C.s400),
+            ]),
+          ),
+        ),
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => showQuote(context, lookingFor: typed),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            child: Row(children: [
+              Icon(Icons.handshake_outlined, size: 18, color: C.brandDark),
+              SizedBox(width: 10),
+              Expanded(child: Text("Not quite it? We'll source it for you", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.brandDark))),
+              Icon(Icons.chevron_right_rounded, size: 18, color: C.brandDark),
+            ]),
+          ),
+        ),
+      ];
+
+  /// The first keystroke's answer while the website's is on its way: the searches already made that have it, and
+  /// the categories that start so, from what the app holds, so a letter never shows the page as it was before
+  /// typing (the owner, 2026-10-16).
+  Widget _instant() {
+    final typed = _q.text.trim();
+    final t = typed.toLowerCase();
+    final recent = _recent.where((r) => r.toLowerCase().contains(t)).take(3).toList();
+    return ListView(padding: EdgeInsets.fromLTRB(12, 10, 12, 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
+      for (final r in recent)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _go(r),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 11, 10, 11),
+            child: Row(children: [
+              const Icon(Icons.history_rounded, size: 18, color: C.s400),
+              const SizedBox(width: 12),
+              Expanded(child: _completion(r, typed)),
+            ]),
+          ),
+        ),
+      ..._startingSo(typed),
+      const Divider(height: 20, color: C.s100),
+      ..._foot(typed),
+    ]);
+  }
+
+  /// The categories with a word that starts as typed (or holding the words, when there are several), the biggest
+  /// first, as the catalogue's own names: a shortcut while the search has read no word yet.
+  List<Widget> _startingSo(String typed) {
+    final t = typed.toLowerCase();
+    if (t.isEmpty || _index.isEmpty) return const [];
+    bool starts(String name) {
+      final n = name.toLowerCase().replaceAll("'s", '');
+      return t.contains(' ') ? n.contains(t) : n.split(RegExp(r'[^a-z0-9]+')).any((w) => w.startsWith(t));
+    }
+
+    final hits = _index.values.where((n) => n.recursiveProductCount > 0 && starts(n.name)).toList()
+      ..sort((a, b) => b.recursiveProductCount.compareTo(a.recursiveProductCount));
+    if (hits.isEmpty) return const [];
+    return [
+      const _Head('Categories'),
+      for (final n in hits.take(5))
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => openCategory(context, n),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Row(children: [
+              SizedBox(width: 36, height: 36, child: NetImg(n.displayThumbnail, width: 36, radius: 10)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(text: categoryLabel(n.name, _index[n.parentId]?.name), children: [
+                    if (_index[n.parentId] != null) TextSpan(text: '   IN ${_index[n.parentId]!.name.toUpperCase()}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.s800),
+                ),
+              ),
+              Text(_count.format(n.recursiveProductCount), style: const TextStyle(fontSize: 11.5, color: C.s400)),
+            ]),
+          ),
+        ),
+    ];
   }
 
   /// A completion as the website draws it: what was typed plain, what it adds in bold.

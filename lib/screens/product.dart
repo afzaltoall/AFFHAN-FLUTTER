@@ -10,10 +10,10 @@ import '../widgets/ui.dart';
 import 'home.dart';
 import 'quote.dart';
 
-/// A product's own page: its pictures, its name and reference, what the supplier says of it, Inquire Now at the
-/// foot; then what to ask us about it, the categories beside its own and the products most like it (the owner,
-/// 2026-10-16: past the name the page felt empty, most products having no description). No price, ever: AFFHAN
-/// quotes.
+/// A product's own page, in Alibaba's way of laying one out: the pictures; the name; its key attributes and how we
+/// source it as plain rows, a grey label and its value; what the supplier says of it; the categories beside its own;
+/// the products most like it; Inquire Now at the foot. Plain rows, not badges and boxed claims: the owner found
+/// those read as generated (2026-10-16). No price, ever: AFFHAN quotes.
 class ProductScreen extends StatefulWidget {
   const ProductScreen({super.key, required this.product});
   final Product product;
@@ -62,14 +62,14 @@ class _ProductScreenState extends State<ProductScreen> {
     if (mounted) setState(() => _similar = similar);
   }
 
-  void _ask(String message) => showQuote(context, product: _p, message: message);
-
   @override
   Widget build(BuildContext context) {
     final pics = _p.gallery;
     final w = MediaQuery.sizeOf(context).width;
     final similar = _similar;
+    final category = _category;
     return Scaffold(
+      backgroundColor: C.meBand,
       body: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true,
@@ -101,57 +101,41 @@ class _ProductScreenState extends State<ProductScreen> {
           ),
         ),
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              // Its category, which opens it.
-              GestureDetector(
-                onTap: _category == null ? null : () => openCategory(context, _category!),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: C.brand.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(99)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_p.chip.toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: C.brandDark)),
-                    if (_category != null) const Icon(Icons.chevron_right_rounded, size: 15, color: C.brandDark),
-                  ]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _Section(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Text(_p.name, style: const TextStyle(fontFamily: kMeFont, fontSize: 17, height: 1.4, fontWeight: FontWeight.w600, color: Color(0xFF222222))),
+            ),
+            _Section(
+              title: 'Key attributes',
+              child: Column(children: [
+                _Row(
+                  label: 'Category',
+                  value: category == null ? _p.chip : categoryLabel(category.name, _parent),
+                  onTap: category == null ? null : () => openCategory(context, category),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(_p.name, style: const TextStyle(fontSize: 19, height: 1.35, fontWeight: FontWeight.w800, color: C.ink, letterSpacing: -0.2)),
-              if (_p.reference != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Ref. ${_p.reference}', style: const TextStyle(fontSize: 12.5, color: C.s500))),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: C.s50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.s100)),
-                child: const Row(children: [
-                  Icon(Icons.verified_outlined, color: C.brandDark),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Sourced from verified factories, checked by our team in China before it ships to you.', style: TextStyle(fontSize: 13, height: 1.45, color: C.s600))),
-                ]),
-              ),
-              if (_p.description != null) ...[
-                const SizedBox(height: 20),
-                const Text('Details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: C.s900)),
-                const SizedBox(height: 8),
-                DefaultTextStyle.merge(style: const TextStyle(fontSize: 14, height: 1.5, color: C.s700), child: HtmlWidget(_p.description!)),
-              ],
-              const SizedBox(height: 22),
-              const Text('Ask us about it', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: C.s900)),
-              const SizedBox(height: 4),
-              const Text('Our team in China answers with a quote.', style: TextStyle(fontSize: 12.5, color: C.s500)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                _Ask(icon: Icons.request_quote_outlined, label: 'Best price for my quantity', onTap: () => _ask('Please quote your best price for the quantity I need.')),
-                _Ask(icon: Icons.inventory_2_outlined, label: 'Can I get a sample?', onTap: () => _ask('Can I order a sample before a full order?')),
-                _Ask(icon: Icons.brush_outlined, label: 'Custom logo or packaging', onTap: () => _ask('Can you add my logo or make custom packaging for this?')),
-                _Ask(icon: Icons.local_shipping_outlined, label: 'Shipping to my country', onTap: () => _ask('What would shipping to my country cost, and how long would it take?')),
+                const _Row(label: 'Origin', value: 'China'),
+                if (_p.reference != null) _Row(label: 'Reference', value: _p.reference!),
               ]),
-              if (_beside.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                const Text('Related categories', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: C.s900)),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 72 + 8 + MediaQuery.textScalerOf(context).scale(12) * 1.2 * 2 + 2,
+            ),
+            // How AFFHAN sources it, as Alibaba lists Shipping and Protections: what is done, not a promise in a box.
+            _Section(
+              child: Column(children: [
+                const _Row(label: 'Sourcing', value: 'Verified factories in China'),
+                const _Row(label: 'Quality', value: 'Inspected by our team before it ships'),
+                _Row(label: 'Shipping', value: 'Door to door, customs handled', onTap: () => openWeb(context, '/shipping/')),
+              ]),
+            ),
+            if (_p.description != null)
+              _Section(
+                title: 'Details',
+                child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.5, color: C.meInk), child: HtmlWidget(_p.description!)),
+              ),
+            if (_beside.isNotEmpty)
+              _Section(
+                title: 'Related categories',
+                child: SizedBox(
+                  height: 68 + 8 + MediaQuery.textScalerOf(context).scale(12) * 1.2 * 2 + 2,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _beside.length,
@@ -161,53 +145,50 @@ class _ProductScreenState extends State<ProductScreen> {
                       return GestureDetector(
                         onTap: () => openCategory(context, c),
                         child: SizedBox(
-                          width: 76,
+                          width: 72,
                           child: Column(children: [
                             Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: C.s100, border: Border.all(color: const Color(0xB3E2E8F0))),
+                              width: 68,
+                              height: 68,
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: C.tile),
                               clipBehavior: Clip.antiAlias,
-                              child: NetImg(c.displayThumbnail, width: 72),
+                              child: NetImg(c.displayThumbnail, width: 68),
                             ),
                             const SizedBox(height: 8),
-                            Text(categoryLabel(c.name, _parent), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.2, color: C.s700)),
+                            Text(categoryLabel(c.name, _parent), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12, height: 1.2, color: C.meText)),
                           ]),
                         ),
                       );
                     },
                   ),
                 ),
-              ],
-              if (similar == null || similar.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                const Text('Similar products', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: C.s900)),
-                const SizedBox(height: 12),
-              ],
-            ]),
-          ),
+              ),
+            if (similar == null || similar.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 18, 16, 10),
+                child: Text('Similar products', style: TextStyle(fontFamily: kMeFont, fontSize: 16, fontWeight: FontWeight.w700, color: C.meInk)),
+              ),
+          ]),
         ),
         if (similar == null || similar.isNotEmpty)
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: _SimilarCard.extent(context)),
               delegate: SliverChildBuilderDelegate((context, i) {
-                if (similar == null) return const CardSkeleton();
-                final p = similar[i];
-                return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+                if (similar == null) return Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), padding: const EdgeInsets.all(8), child: const CardSkeleton());
+                return _SimilarCard(product: similar[i]);
               }, childCount: similar == null ? 4 : similar.length),
             ),
           ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-            child: _category == null
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            child: category == null
                 ? const SizedBox.shrink()
-                : OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), shape: const StadiumBorder(), side: const BorderSide(color: C.s200), foregroundColor: C.brandDark, textStyle: const TextStyle(fontFamily: kFont, fontSize: 14, fontWeight: FontWeight.w800)),
-                    onPressed: () => openCategory(context, _category!),
-                    child: Text('View all in ${categoryLabel(_category!.name, _parent)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                : TextButton(
+                    onPressed: () => openCategory(context, category),
+                    child: Text('View all in ${categoryLabel(category.name, _parent)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w600, color: C.brandDark)),
                   ),
           ),
         ),
@@ -224,27 +205,70 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 }
 
-/// A question to ask about the product, the quote form opened with it already written.
-class _Ask extends StatelessWidget {
-  const _Ask({required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+/// A white band of the page, as Alibaba's sections: its title, if any, and what it holds.
+class _Section extends StatelessWidget {
+  const _Section({required this.child, this.title, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 12)});
+  final String? title;
+  final Widget child;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        color: Colors.white,
+        padding: padding,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (title != null) ...[
+            Text(title!, style: const TextStyle(fontFamily: kMeFont, fontSize: 16, fontWeight: FontWeight.w700, color: C.meInk)),
+            const SizedBox(height: 8),
+          ],
+          child,
+        ]),
+      );
+}
+
+/// One row: a grey label, its value, and a chevron when it opens something.
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value, this.onTap});
+  final String label, value;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 92, child: Text(label, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: Color(0xFF999999)))),
+            Expanded(child: Text(value, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: C.meInk))),
+            if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF999999)),
+          ]),
+        ),
+      );
+}
+
+/// A similar product as Alibaba's "You may also like" draws one: white, the picture, the name.
+class _SimilarCard extends StatelessWidget {
+  const _SimilarCard({required this.product});
+  final Product product;
+
+  static double extent(BuildContext context) {
+    final ts = MediaQuery.textScalerOf(context);
+    return (MediaQuery.sizeOf(context).width - 28) / 2 + 8 + ts.scale(13.5) * 1.3 * 2 + 12;
+  }
+
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
-        shape: const StadiumBorder(side: BorderSide(color: C.s200)),
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 16, color: C.brandDark),
-              const SizedBox(width: 6),
-              Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: C.s800)),
-            ]),
-          ),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: product))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AspectRatio(aspectRatio: 1, child: NetImg(product.imageUrl, width: 180)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 13.5, height: 1.3, color: C.meInk)),
+            ),
+          ]),
         ),
       );
 }
