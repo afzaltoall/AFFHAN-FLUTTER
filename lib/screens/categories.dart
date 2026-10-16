@@ -394,7 +394,7 @@ class _CategoryPageState extends State<CategoryPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Text.rich(
-              TextSpan(text: '${n.name} ', children: [TextSpan(text: '(${_fmt(n.recursiveProductCount)})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.s500))]),
+              TextSpan(text: '${n.name} ', children: [TextSpan(text: '(${fmtCount(n.recursiveProductCount)})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.s500))]),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: C.s900, height: 1.2),
             ),
           ),
@@ -438,14 +438,4 @@ class _CategoryPageState extends State<CategoryPage> {
       ]),
     );
   }
-}
-
-String _fmt(int n) {
-  final s = n.toString();
-  final b = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-    b.write(s[i]);
-  }
-  return b.toString();
 }

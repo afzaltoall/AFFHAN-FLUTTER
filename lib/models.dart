@@ -225,3 +225,95 @@ class Hint {
   final String? image;
   factory Hint.fromJson(Map<String, dynamic> j) => Hint(_s(j['id']), _s(j['name']), _ns(j['image']));
 }
+
+/// Every real category by its id (promoted copies left out, so a parent is the parent itself).
+Map<String, CategoryNode> indexTree(List<CategoryNode> roots) {
+  final out = <String, CategoryNode>{};
+  void walk(List<CategoryNode> nodes) {
+    for (final n in nodes) {
+      if (n.promotedCopy) continue;
+      out[n.id] = n;
+      walk(n.children);
+    }
+  }
+
+  walk(roots);
+  return out;
+}
+
+/// The website's categoryLabel (src/lib/searchIntent.ts), the same rule in brief: a category whose name says only
+/// how its things look ("Solid", "3D", "Men's Long-Sleeved", all under T-Shirts; "Leather & Suede" under Outerwear &
+/// Jackets) takes the garment from its parent's name, "Solid T-Shirts"; anything else keeps its own name.
+String categoryLabel(String name, String? parentName) {
+  if (parentName == null) return name;
+  final own = _nameTokens(name);
+  final looksOnly = own.isNotEmpty &&
+      own.every((w) {
+        final s = _stem(w);
+        return _digit.hasMatch(s) || _attribute.contains(s) || _audience.contains(s) || _decorative.contains(s) || _detail.contains(s) || _looks.contains(s);
+      });
+  if (!looksOnly) return name;
+  for (final part in parentName.split(RegExp(r'\s*(?:&|,|\band\b)\s*', caseSensitive: false))) {
+    final t = _nameTokens(part.trim());
+    if (t.isNotEmpty && _garment.contains(_stem(t.last))) return '$name ${part.trim()}';
+  }
+  return name;
+}
+
+final _digit = RegExp(r'\d');
+// Curly quotes and the backtick, as the website's normalizeText makes them plain.
+final _quotes = RegExp('[${String.fromCharCodes(const [0x2018, 0x2019, 0x60])}]');
+
+List<String> _nameTokens(String name) => name
+    .toLowerCase()
+    .replaceAll(_quotes, "'")
+    .replaceAll(RegExp(r't[- ]?shirt'), 'tshirt')
+    .replaceAllMapped(RegExp(r"(\w)'s\b"), (m) => m[1]!)
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => _sameAs[w] ?? w)
+    .where((w) => !_stop.contains(w) && (w.length >= 2 || _digit.hasMatch(w)))
+    .toList();
+
+String _stem(String word) {
+  final w = word.replaceFirst(RegExp(r"'s$|s'$"), '');
+  if (w.length <= 3 || _whole.contains(w)) return w;
+  if (w == 'knives') return 'knife';
+  if (w == 'kids') return 'kids';
+  if (w.endsWith('ies') && w.length > 4) return '${w.substring(0, w.length - 3)}y';
+  if (RegExp(r'(ss|x|ch|sh|z)es$').hasMatch(w)) return w.substring(0, w.length - 2);
+  if (RegExp(r'[^aeiou]ves$').hasMatch(w) || RegExp(r'[aeo]lves$').hasMatch(w)) return '${w.substring(0, w.length - 3)}f';
+  if (RegExp(r'[^su]s$').hasMatch(w)) return w.substring(0, w.length - 1);
+  return w;
+}
+
+const _stop = {'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'without', 'from'};
+const _whole = {'glasses', 'sunglasses', 'pants', 'jeans', 'shorts', 'earbuds', 'sneakers', 'slippers', 'clothes', 'headphones', 'earphones', 'hoodies', 'sweatshirts', 'flipflops', 'leggings', 'trousers'};
+const _sameAs = {'tshirts': 'tshirt', 'mens': 'men', 'man': 'men', 'male': 'men', 'womens': 'women', 'woman': 'women', 'female': 'women', 'ladies': 'women', 'lady': 'women'};
+const _audience = {'men', 'women', 'unisex', 'adult', 'man', 'woman', 'lady'};
+const _decorative = {'fashion', 'casual', 'style', 'stylish', 'trendy', 'classic', 'hot', 'popular', 'cute', 'simple', 'elegant', 'luxury', 'premium', 'creative', 'basic', 'lovers'};
+const _looks = {'geometric', 'cartoon', 'letter', 'abstract', 'camouflage', 'camo', 'genuine', 'real'};
+const _attribute = {
+  'red', 'blue', 'black', 'white', 'green', 'yellow', 'pink', 'purple', 'gold', 'golden', 'silver', 'brown', 'grey', 'gray', //
+  'orange', 'beige', 'navy', 'multicolor', 'colorful', 'transparent', 'clear', 'leather', 'cotton', 'silk', 'wool', 'woolen',
+  'wooden', 'wood', 'metal', 'steel', 'stainless', 'plastic', 'glass', 'ceramic', 'bamboo', 'denim', 'linen', 'velvet', 'nylon',
+  'rubber', 'aluminium', 'aluminum', 'copper', 'brass', 'small', 'large', 'big', 'mini', 'long', 'short', 'xl', 'xxl', 'plus',
+  'size', 'year', 'years', 'yr', 'yrs', 'month', 'months', 'floral', 'striped', 'plaid', 'polka', 'dotted', 'leopard',
+  'sleeveless', 'strapless', 'backless', 'oversized', 'slim', 'loose', 'fitted', 'cropped', 'straw', 'woven', 'knit', 'knitted',
+  'lace', 'mesh', 'suede', 'canva', 'fleece', 'padded', 'quilted', 'faux', 'pu', 'satin', 'chiffon', 'polyester', 'acrylic',
+  'cream', 'ivory', 'khaki', 'maroon', 'burgundy', 'teal', 'turquoise', 'olive', 'camel', 'charcoal', 'coral', 'mint',
+  'lavender', 'nude', 'neon', 'pastel', 'matte', 'glossy', 'metallic', 'dark',
+};
+// The website's DETAIL and GARMENT sets, already stemmed as it stems them.
+const _detail = {
+  'button', 'buttoned', 'down', 'up', 'collar', 'collared', 'lapel', 'pocket', 'zip', 'zipper', 'zipped', 'hood', 'hooded', //
+  'crew', 'neck', 'sleeve', 'sleeved', 'cuff', 'cuffed', 'pleat', 'pleated', 'ruffle', 'ruffled', 'drawstring', 'graphic',
+  'print', 'printed', 'plain', 'solid', 'check', 'checked', 'checkered', 'embroidered', 'ripped', 'distressed', 'formal',
+  'fit', 'waist', 'waisted', 'front',
+};
+const _garment = {
+  'shirt', 'tshirt', 'blouse', 'top', 'polo', 'dress', 'skirt', 'jacket', 'coat', 'blazer', 'suit', 'vest', 'waistcoat', //
+  'hoodies', 'hoodie', 'sweater', 'cardigan', 'sweatshirts', 'sweatshirt', 'pants', 'trouser', 'trousers', 'jeans', 'shorts',
+  'legging', 'leggings', 'jumpsuit', 'romper', 'overall', 'gown', 'kurta', 'kurti', 'abaya', 'jersey', 'pajama', 'pyjama',
+  'robe', 'tracksuit', 'parka', 'windbreaker', 'bodysuit', 'camisole', 'uniform',
+};

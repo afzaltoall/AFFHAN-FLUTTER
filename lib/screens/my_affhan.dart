@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
+import '../core/interests.dart';
 import '../core/session.dart';
 import '../data/countries.dart';
 import '../models.dart';
@@ -33,17 +34,20 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   Map<String, int> _stages = {};
   int _inquiries = 0;
   List<CategoryNode> _interests = [];
+  Map<String, String> _labels = {};
   bool _personal = false;
   String? _picked;
   final _feed = <Product>[];
   int _page = 0, _seq = 0;
   bool _loading = false, _done = false;
+  bool _awaiting = false;
   final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     Session.I.addListener(_maybeReload);
+    Interests.I.addListener(_interestsChanged);
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
@@ -53,6 +57,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   @override
   void dispose() {
     Session.I.removeListener(_maybeReload);
+    Interests.I.removeListener(_interestsChanged);
     super.dispose();
   }
 
@@ -63,28 +68,10 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
 
   Future<void> _reload() async {
     _for = Session.I.user?.id;
-    _lastViewed = null;
+    _lastViewed = _latest();
     _stages = {};
     _inquiries = 0;
-    final tree = await Catalogue.tree();
-    var interests = <CategoryNode>[];
-    var personal = false;
     if (Session.I.signedIn) {
-      try {
-        final h = await Api.get('/web/account/history/') as Map<String, dynamic>;
-        final viewed = ((h['history'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).toList();
-        _lastViewed = viewed.where((p) => p.imageUrl != null).firstOrNull;
-        // The categories of what was looked at, most recent first, each once: the account's own interests.
-        final seen = <String>{};
-        for (final p in viewed) {
-          final name = p.category?.trim().toLowerCase();
-          if (name == null || !seen.add(name)) continue;
-          final node = _byName(tree, name);
-          if (node != null) interests.add(node);
-          if (interests.length >= 6) break;
-        }
-        personal = interests.isNotEmpty;
-      } catch (_) {}
       Api.get('/account/inquiries/').then((j) {
         final rows = (((j as Map)['inquiries'] as List?) ?? const []).map((e) => InquiryRow.fromJson(e as Map<String, dynamic>)).toList();
         final stages = <String, int>{};
@@ -97,23 +84,43 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
         });
       }).catchError((_) {});
     }
-    if (interests.isEmpty) interests = tree.where((n) => !n.promotedCopy && isGridEligibleRoot(n)).take(6).toList();
+    // An account whose interests are not read yet: they arrive through _interestsChanged.
+    if (Session.I.signedIn && !Interests.I.current) {
+      _awaiting = true;
+      Interests.I.load();
+      return;
+    }
+    await _applyInterests();
+  }
+
+  Product? _latest() => Interests.I.current ? Interests.I.viewed.where((p) => p.imageUrl != null).firstOrNull : null;
+
+  void _interestsChanged() {
+    if (!mounted) return;
+    if (_awaiting && Interests.I.current) {
+      _awaiting = false;
+      _applyInterests();
+      return;
+    }
+    // Only the History tile follows the browsing: the tabs and the feed stay put under the reader until a refresh.
+    setState(() => _lastViewed = _latest());
+  }
+
+  /// The tabs: the categories of what the account has looked at, latest first; for anyone else, the top families.
+  Future<void> _applyInterests() async {
+    final tree = await Catalogue.tree();
+    final mine = Interests.I.current ? Interests.I.categories.take(6).toList() : <CategoryNode>[];
+    final interests = mine.isNotEmpty ? mine : tree.where((n) => !n.promotedCopy && isGridEligibleRoot(n)).take(6).toList();
+    final index = indexTree(tree);
     if (!mounted) return;
     setState(() {
+      _labels = {for (final n in interests) n.id: categoryLabel(n.name, index[n.parentId]?.name)};
+      _lastViewed = _latest();
       _interests = interests;
-      _personal = personal;
+      _personal = mine.isNotEmpty;
       _picked = null;
     });
     _restartFeed();
-  }
-
-  CategoryNode? _byName(List<CategoryNode> nodes, String name) {
-    for (final n in nodes) {
-      if (n.name.trim().toLowerCase() == name) return n;
-      final f = _byName(n.children, name);
-      if (f != null) return f;
-    }
-    return null;
   }
 
   void _restartFeed() {
@@ -175,6 +182,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
       body: AffhanRefresh(
         onRefresh: () async {
           if (Session.I.signedIn) await Session.I.refresh().catchError((_) => null);
+          await Interests.I.load();
           await _reload();
         },
         child: CustomScrollView(controller: _scroll, physics: AffhanRefresh.physics, slivers: [
@@ -188,7 +196,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 250),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: _InterestCard.extent(context)),
               delegate: SliverChildBuilderDelegate((context, i) {
                 if (i >= _feed.length) return const _WhiteCard(child: CardSkeleton());
                 return _InterestCard(product: _feed[i]);
@@ -356,7 +364,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
               _restartFeed();
             }),
             for (final n in _interests)
-              _InterestTab(label: n.name, on: _picked == n.id, onTap: () {
+              _InterestTab(label: _labels[n.id] ?? n.name, on: _picked == n.id, onTap: () {
                 if (_picked == n.id) return;
                 _picked = n.id;
                 _restartFeed();
@@ -467,6 +475,13 @@ class _WhiteCard extends StatelessWidget {
 class _InterestCard extends StatelessWidget {
   const _InterestCard({required this.product});
   final Product product;
+
+  /// Its height on this screen: the square picture as wide as the card, then the name's two lines and the
+  /// category's one at the reader's text size. A fixed 250 cut the category off on a 411-point-wide phone.
+  static double extent(BuildContext context) {
+    final ts = MediaQuery.textScalerOf(context);
+    return (MediaQuery.sizeOf(context).width - 30) / 2 + 8 + ts.scale(14) * 1.3 * 2 + 4 + ts.scale(12) * 1.4 + 12;
+  }
   @override
   Widget build(BuildContext context) {
     return Material(

@@ -19,18 +19,36 @@ class TopRankingScreen extends StatefulWidget {
   State<TopRankingScreen> createState() => _TopRankingScreenState();
 }
 
-class _Group {
-  _Group(this.id, this.name, this.parent, this.products);
+/// A ranking card's category and its first products, each with its place (#1, #2, #3).
+class RankGroup {
+  RankGroup(this.id, this.name, this.parent, this.products);
   final String id, name;
   final String? parent;
   final List<(Product, int)> products;
+
+  factory RankGroup.fromJson(Map<String, dynamic> m) => RankGroup(
+        '${m['id']}',
+        '${m['name']}'.trim(),
+        (m['parentName'] as String?)?.trim(),
+        ((m['products'] as List?) ?? const []).map((p) {
+          final pm = p as Map<String, dynamic>;
+          return (Product.fromJson(pm), (pm['rank'] as num?)?.toInt() ?? 0);
+        }).where((e) => e.$1.imageUrl != null).toList(),
+      );
+}
+
+/// A page of the ranking (/api/rankings/): its cards, and whether more follow.
+Future<(List<RankGroup>, bool)> fetchRanking({required String tab, required int offset, int limit = 8, String? parentId}) async {
+  final j = await Api.get('/rankings/', query: {'tab': tab, 'offset': '$offset', 'limit': '$limit', 'parentId': ?parentId}) as Map<String, dynamic>;
+  final got = ((j['groups'] as List?) ?? const []).map((g) => RankGroup.fromJson(g as Map<String, dynamic>)).where((g) => g.products.isNotEmpty).toList();
+  return (got, j['hasMore'] == true && got.isNotEmpty);
 }
 
 class _TopRankingScreenState extends State<TopRankingScreen> {
   String _tab = 'hot';
   String? _scope;
   List<CategoryNode> _families = [];
-  final _groups = <_Group>[];
+  final _groups = <RankGroup>[];
   final _scroll = ScrollController();
   bool _loading = false, _done = false;
   String? _error;
@@ -56,19 +74,11 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
       _error = null;
     });
     try {
-      final j = await Api.get('/rankings/', query: {'tab': _tab, 'offset': '${_groups.length}', 'limit': '8', 'parentId': ?_scope}) as Map<String, dynamic>;
+      final (got, more) = await fetchRanking(tab: _tab, offset: _groups.length, parentId: _scope);
       if (mine != _seq || !mounted) return;
-      final got = ((j['groups'] as List?) ?? const []).map((g) {
-        final m = g as Map<String, dynamic>;
-        final ps = ((m['products'] as List?) ?? const []).map((p) {
-          final pm = p as Map<String, dynamic>;
-          return (Product.fromJson(pm), (pm['rank'] as num?)?.toInt() ?? 0);
-        }).where((e) => e.$1.imageUrl != null).toList();
-        return _Group('${m['id']}', '${m['name']}'.trim(), (m['parentName'] as String?)?.trim(), ps);
-      }).where((g) => g.products.isNotEmpty).toList();
       setState(() {
         _groups.addAll(got);
-        if (j['hasMore'] != true || got.isEmpty) _done = true;
+        if (!more) _done = true;
       });
     } on ApiException catch (e) {
       if (mine == _seq && mounted) setState(() => _error = e.message);
@@ -122,25 +132,7 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.s200)),
-                child: Row(children: [
-                  for (final t in const [('hot', 'Hot selling'), ('popular', 'Most popular')])
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => _tab == t.$1 ? null : _reset(tab: t.$1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          height: 38,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: _tab == t.$1 ? C.brandDark : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                          child: Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _tab == t.$1 ? Colors.white : C.s600)),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
+              child: RankTabs(tab: _tab, onTap: (t) => _reset(tab: t)),
             ),
           ),
           if (_families.isNotEmpty)
@@ -161,7 +153,7 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
               sliver: SliverList.separated(
                 itemCount: _groups.isEmpty && !_done ? 4 : _groups.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (context, i) => i >= _groups.length ? const _CardSkeleton() : _RankCard(group: _groups[i], place: i + 1),
+                itemBuilder: (context, i) => i >= _groups.length ? const RankCardSkeleton() : RankCard(group: _groups[i], place: i + 1),
               ),
             ),
           SliverToBoxAdapter(child: _loading && _groups.isNotEmpty ? const LoadingRow() : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom)),
@@ -193,9 +185,39 @@ class _ScopeChip extends StatelessWidget {
       );
 }
 
-class _RankCard extends StatelessWidget {
-  const _RankCard({required this.group, required this.place});
-  final _Group group;
+/// The website's Hot selling / Most popular switch.
+class RankTabs extends StatelessWidget {
+  const RankTabs({super.key, required this.tab, required this.onTap});
+  final String tab;
+  final ValueChanged<String> onTap;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.s200)),
+      child: Row(children: [
+        for (final t in const [('hot', 'Hot selling'), ('popular', 'Most popular')])
+          Expanded(
+            child: GestureDetector(
+              onTap: () => tab == t.$1 ? null : onTap(t.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: tab == t.$1 ? C.brandDark : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                child: Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: tab == t.$1 ? Colors.white : C.s600)),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// A ranking card: its place, the category (and where it sits), View all, and its first three with their medals.
+class RankCard extends StatelessWidget {
+  const RankCard({super.key, required this.group, required this.place});
+  final RankGroup group;
   final int place;
 
   Future<void> _openCategory(BuildContext context) async {
@@ -284,8 +306,8 @@ class _Ranked extends StatelessWidget {
   }
 }
 
-class _CardSkeleton extends StatelessWidget {
-  const _CardSkeleton();
+class RankCardSkeleton extends StatelessWidget {
+  const RankCardSkeleton({super.key});
   @override
   Widget build(BuildContext context) => Container(
         height: 210,

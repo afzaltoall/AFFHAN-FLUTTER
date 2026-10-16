@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '../core/api.dart';
+import '../core/interests.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -28,7 +29,7 @@ class _ProductScreenState extends State<ProductScreen> {
       if (mounted) setState(() => _p = p);
     }).catchError((_) {});
     // The customer's own trail (Browsing history), only when signed in.
-    if (Session.I.signedIn) Api.post('/web/account/history/', {'productId': widget.product.id}).catchError((_) => null);
+    if (Session.I.signedIn) Api.post('/web/account/history/', {'productId': widget.product.id}).then((_) => Interests.I.touched()).catchError((_) => null);
   }
 
   @override

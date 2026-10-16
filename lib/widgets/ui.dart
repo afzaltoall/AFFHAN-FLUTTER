@@ -428,3 +428,15 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// A count with its thousands marked, "6,050": always beside what it counts ("6,050 products"), as a bare figure on
+/// a link reads as a price.
+String fmtCount(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}

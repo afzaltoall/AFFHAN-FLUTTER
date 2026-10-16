@@ -3,21 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
+import '../core/interests.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'categories.dart';
+import 'more.dart';
 import 'product.dart';
 import 'quote.dart';
 import 'rankings.dart';
 import 'search.dart';
 import 'shell.dart';
 
-/// The homepage on a phone, as the website's (PhoneChrome's top, PhoneHomeTop and the hero's grid): the logo
-/// and the search box, the catalogue's families in a row that stays under it, the ways in, then products, more of
-/// them arriving as the end comes near. Picking a family turns the products into that family's. No China trip.
+const _bg = Color(0xFFF5F7FA);
+
+/// The homepage on a phone, as the website's (PhoneChrome's top, PhoneHomeTop and the hero's grid), with the parts
+/// of Alibaba's the owner circled (2026-10-16): the logo and the search box; the catalogue's families in a row that
+/// stays under it; the ways in; the account's own tiles, Browsing history and the categories it has looked at; then a
+/// row that stays as well, Products, Inspirations and Top Ranking, and what it picks. Picking a family turns all
+/// three into that family's. No China trip.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.scroll});
   final ScrollController scroll;
@@ -25,14 +31,33 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+enum _Mode { products, inspirations, ranking }
+
 class _HomeScreenState extends State<HomeScreen> {
   List<CategoryNode> _families = [];
+  Map<String, CategoryNode> _index = {};
+  List<CategoryNode> _suggested = [];
   String? _picked;
+  _Mode _mode = _Mode.products;
+
+  // Products, more of them arriving as the end comes near.
   final _products = <Product>[];
   int _page = 0;
   bool _loading = false, _done = false;
   String? _error;
   int _seq = 0;
+
+  // Inspirations: the categories, each card reading its own row as it comes near, kept while the family stays.
+  List<CategoryNode>? _sections;
+  final _rows = <String, Future<List<Product>>>{};
+  final _rowsRead = <String, List<Product>>{};
+
+  // Top Ranking: the website's two orderings of what the catalogue holds (rankings.dart).
+  String _rankTab = 'hot';
+  final _groups = <RankGroup>[];
+  bool _rankLoading = false, _rankDone = false;
+  String? _rankError;
+  int _rankSeq = 0;
 
   @override
   void initState() {
@@ -41,7 +66,13 @@ class _HomeScreenState extends State<HomeScreen> {
     Catalogue.tree().then((t) {
       if (!mounted) return;
       // The real top-level families, largest first, as the website's row (promoted shortcuts are not families).
-      setState(() => _families = t.where((n) => !n.promotedCopy && isGridEligibleRoot(n)).toList());
+      final families = t.where((n) => !n.promotedCopy && isGridEligibleRoot(n)).toList();
+      setState(() {
+        _families = families;
+        _index = indexTree(t);
+        _suggested = _inTurn(families).where((n) => n.displayThumbnail != null).take(8).toList();
+        if (_mode == _Mode.inspirations) _sections = _sectionsFor();
+      });
     });
     _loadNext();
   }
@@ -53,7 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _nearEnd() {
-    if (widget.scroll.hasClients && widget.scroll.position.extentAfter < 900) _loadNext();
+    final s = widget.scroll;
+    if (!s.hasClients || s.position.extentAfter > 900) return;
+    if (_mode == _Mode.products) _loadNext();
+    if (_mode == _Mode.ranking) _rankNext();
   }
 
   Future<void> _loadNext() async {
@@ -82,29 +116,155 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _rankNext() async {
+    if (_rankLoading || _rankDone) return;
+    final mine = _rankSeq;
+    setState(() {
+      _rankLoading = true;
+      _rankError = null;
+    });
+    try {
+      final (got, more) = await fetchRanking(tab: _rankTab, offset: _groups.length, parentId: _picked);
+      if (mine != _rankSeq || !mounted) return;
+      setState(() {
+        _groups.addAll(got);
+        if (!more) _rankDone = true;
+      });
+    } on ApiException catch (e) {
+      if (mine == _rankSeq && mounted) setState(() => _rankError = e.message);
+    } finally {
+      if (mine == _rankSeq && mounted) setState(() => _rankLoading = false);
+    }
+  }
+
+  /// Called inside setState.
+  void _clearAll() {
+    _seq++;
+    _products.clear();
+    _page = 0;
+    _done = false;
+    _loading = false;
+    _error = null;
+    _rankSeq++;
+    _groups.clear();
+    _rankDone = false;
+    _rankLoading = false;
+    _rankError = null;
+    _rows.clear();
+    _rowsRead.clear();
+    _sections = _families.isEmpty ? null : _sectionsFor();
+  }
+
+  /// What the mode on show needs, when it has nothing yet.
+  void _fill() {
+    if (_mode == _Mode.products) _loadNext();
+    if (_mode == _Mode.ranking) _rankNext();
+  }
+
   void _pick(String? id) {
     if (id == _picked) return;
     setState(() {
-      _seq++;
       _picked = id;
-      _products.clear();
-      _page = 0;
-      _done = false;
-      _loading = false;
+      _clearAll();
     });
-    if (widget.scroll.hasClients && widget.scroll.offset > 120) widget.scroll.jumpTo(120);
-    _loadNext();
+    _toFeedTop();
+    _fill();
+  }
+
+  void _setMode(_Mode m, {bool reveal = false}) {
+    if (m != _mode) {
+      setState(() {
+        _mode = m;
+        if (m == _Mode.inspirations && _families.isNotEmpty) _sections ??= _sectionsFor();
+      });
+      _fill();
+    }
+    _toFeedTop(reveal: reveal);
   }
 
   Future<void> _refresh() async {
-    setState(() {
-      _seq++;
-      _products.clear();
-      _page = 0;
-      _done = false;
-      _loading = false;
-    });
-    await _loadNext();
+    await Interests.I.load();
+    if (!mounted) return;
+    setState(_clearAll);
+    if (_mode == _Mode.products) await _loadNext();
+    if (_mode == _Mode.ranking) await _rankNext();
+    if (_mode == _Mode.inspirations && _sections != null) await Future.wait(_sections!.take(2).map(_row));
+  }
+
+  /// Where the row of modes reaches its place under the families: the feed's own top.
+  double get _feedTop => _WaysIn.height + (_tileItems().isEmpty ? 0 : _Tiles.height);
+
+  /// To the feed's top when it is further down; `reveal`, from the ways in: to it from above too, so it shows.
+  void _toFeedTop({bool reveal = false}) {
+    final s = widget.scroll;
+    if (!s.hasClients) return;
+    if (s.offset > _feedTop) {
+      s.jumpTo(_feedTop);
+    } else if (reveal) {
+      s.animateTo(_feedTop, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    }
+  }
+
+  /// The families' kinds in turn, largest first: each family's biggest, then each one's next.
+  List<CategoryNode> _inTurn(List<CategoryNode> families) {
+    final lists = [
+      for (final f in families) flattenLeaves(f).where((n) => n.recursiveProductCount >= 6).toList()..sort((a, b) => b.recursiveProductCount.compareTo(a.recursiveProductCount)),
+    ];
+    final out = <CategoryNode>[];
+    final seen = <String>{};
+    for (var i = 0;; i++) {
+      var any = false;
+      for (final l in lists) {
+        if (i >= l.length) continue;
+        any = true;
+        if (seen.add(l[i].id)) out.add(l[i]);
+      }
+      if (!any) return out;
+    }
+  }
+
+  bool _under(CategoryNode n, String rootId) {
+    for (CategoryNode? c = n; c != null; c = _index[c.parentId]) {
+      if (c.id == rootId) return true;
+    }
+    return false;
+  }
+
+  /// The inspirations: the categories the account has looked at first (those in the family picked), then the
+  /// family's kinds, or every family's in turn.
+  List<CategoryNode> _sectionsFor() {
+    final fam = _picked == null ? null : _families.where((f) => f.id == _picked).firstOrNull;
+    final out = <CategoryNode>[];
+    final seen = <String>{};
+    void add(CategoryNode n) {
+      if (n.recursiveProductCount >= 6 && seen.add(n.id)) out.add(n);
+    }
+
+    for (final n in Interests.I.current ? Interests.I.categories : const <CategoryNode>[]) {
+      if (fam == null || _under(n, fam.id)) add(n);
+    }
+    _inTurn(fam == null ? _families : [fam]).forEach(add);
+    return out.take(60).toList();
+  }
+
+  /// A card's row: the category's products that its name says best first (the search, kept to the category), as
+  /// the website's Top Ranking finds its ranked ones. The newest alone can be anything filed there: Home Office
+  /// Storage's are sunglasses and wall stickers.
+  Future<List<Product>> _row(CategoryNode n) => _rows[n.id] ??= Catalogue.products(categoryId: n.id, query: categoryLabel(n.name, _index[n.parentId]?.name), limit: 10).then((l) {
+        _rowsRead[n.id] = l;
+        return l;
+      }, onError: (Object _) => _rowsRead[n.id] = const <Product>[]);
+
+  /// The account's own tiles: Browsing history with its latest picture, then the categories it has looked at;
+  /// for anyone else, the families' biggest kinds in turn.
+  List<_TileItem> _tileItems() {
+    final i = Interests.I;
+    final last = i.current ? i.viewed.where((p) => p.imageUrl != null).firstOrNull : null;
+    final mine = i.current ? i.categories.where((n) => n.displayThumbnail != null).toList() : const <CategoryNode>[];
+    return [
+      if (last != null) _TileItem('Browsing history', last.imageUrl, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())), history: true),
+      for (final n in (mine.isNotEmpty ? mine : _suggested).take(8)) _TileItem(categoryLabel(n.name, _index[n.parentId]?.name), n.displayThumbnail, () => openCategory(context, n)),
+    ];
   }
 
   void _open(Product p) => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p)));
@@ -112,55 +272,156 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFFF5F7FA),
+      color: _bg,
       child: Column(children: [
         const _TopBar(),
         Expanded(
           child: AffhanRefresh(
             onRefresh: _refresh,
-            child: CustomScrollView(
-              controller: widget.scroll,
-              physics: AffhanRefresh.physics,
-              slivers: [
-                SliverPersistentHeader(pinned: true, delegate: _FamiliesHeader(families: _families, picked: _picked, onPick: _pick)),
-                const SliverToBoxAdapter(child: _WaysIn()),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-                  sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 255),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) {
-                        if (i >= _products.length) return const CardSkeleton(glass: true);
-                        final p = _products[i];
-                        return GlassProductCard(product: p, onOpen: () => _open(p), onInquire: () => showQuote(context, product: p));
-                      },
-                      childCount: _products.isEmpty && !_done && _error == null ? 6 : _products.length,
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: _error != null
-                      ? Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(children: [
-                            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: C.s600)),
-                            const SizedBox(height: 10),
-                            OutlinedButton(onPressed: _loadNext, child: const Text('Try again')),
-                          ]),
-                        )
-                      : _loading && _products.isNotEmpty
-                          ? const LoadingRow()
-                          : _done && _products.isEmpty
-                              ? const Padding(padding: EdgeInsets.all(40), child: Text('Nothing in this family to show yet.', textAlign: TextAlign.center, style: TextStyle(color: C.s500)))
-                              : const SizedBox(height: 24),
-                ),
-              ],
+            child: ListenableBuilder(
+              listenable: Interests.I,
+              builder: (context, _) {
+                final tiles = _tileItems();
+                return CustomScrollView(
+                  controller: widget.scroll,
+                  physics: AffhanRefresh.physics,
+                  slivers: [
+                    SliverPersistentHeader(pinned: true, delegate: _FamiliesHeader(families: _families, picked: _picked, onPick: _pick)),
+                    SliverToBoxAdapter(child: _WaysIn(onRanking: () => _setMode(_Mode.ranking, reveal: true))),
+                    if (tiles.isNotEmpty) SliverToBoxAdapter(child: _Tiles(items: tiles)),
+                    SliverPersistentHeader(pinned: true, delegate: _ModesHeader(mode: _mode, onPick: _setMode)),
+                    ...switch (_mode) {
+                      _Mode.products => _productSlivers(),
+                      _Mode.inspirations => _inspirationSlivers(),
+                      _Mode.ranking => _rankingSlivers(),
+                    },
+                  ],
+                );
+              },
             ),
           ),
         ),
       ]),
     );
   }
+
+  List<Widget> _productSlivers() => [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 255),
+            delegate: SliverChildBuilderDelegate(
+              (context, i) {
+                if (i >= _products.length) return const CardSkeleton(glass: true);
+                final p = _products[i];
+                return GlassProductCard(product: p, onOpen: () => _open(p), onInquire: () => showQuote(context, product: p));
+              },
+              childCount: _products.isEmpty && !_done && _error == null ? 6 : _products.length,
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _error != null
+              ? _Failed(text: _error!, onRetry: _loadNext)
+              : _loading && _products.isNotEmpty
+                  ? const LoadingRow()
+                  : _done && _products.isEmpty
+                      ? const _Nothing()
+                      : const SizedBox(height: 24),
+        ),
+      ];
+
+  List<Widget> _inspirationSlivers() {
+    final sections = _sections;
+    if (sections == null) return const [SliverToBoxAdapter(child: LoadingRow())];
+    if (sections.isEmpty) return const [SliverToBoxAdapter(child: _Nothing())];
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+        sliver: SliverList.builder(
+          itemCount: sections.length,
+          itemBuilder: (context, i) {
+            final n = sections[i];
+            final parent = _index[n.parentId]?.name;
+            return _Inspiration(node: n, label: categoryLabel(n.name, parent), parent: parent, products: _row(n), read: _rowsRead[n.id]);
+          },
+        ),
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ];
+  }
+
+  List<Widget> _rankingSlivers() {
+    final fam = _picked == null ? null : _families.where((f) => f.id == _picked).firstOrNull;
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            RankTabs(
+              tab: _rankTab,
+              onTap: (t) {
+                setState(() {
+                  _rankTab = t;
+                  _rankSeq++;
+                  _groups.clear();
+                  _rankDone = false;
+                  _rankLoading = false;
+                  _rankError = null;
+                });
+                _rankNext();
+              },
+            ),
+            const SizedBox(height: 8),
+            Text(
+              fam == null ? 'The best-stocked categories in our catalogue, ranked. No prices: ask us to quote on anything.' : 'The best-stocked categories in ${fam.name}, ranked. No prices: ask us to quote on anything.',
+              style: const TextStyle(fontSize: 12.5, height: 1.4, color: C.s500),
+            ),
+          ]),
+        ),
+      ),
+      if (_rankError != null && _groups.isEmpty)
+        SliverToBoxAdapter(child: _Failed(text: _rankError!, onRetry: _rankNext))
+      else
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          sliver: SliverList.separated(
+            itemCount: _groups.isEmpty && !_rankDone ? 3 : _groups.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, i) => i >= _groups.length ? const RankCardSkeleton() : RankCard(group: _groups[i], place: i + 1),
+          ),
+        ),
+      SliverToBoxAdapter(
+        child: _rankLoading && _groups.isNotEmpty
+            ? const LoadingRow()
+            : _rankDone && _groups.isEmpty
+                ? const _Nothing()
+                : const SizedBox(height: 24),
+      ),
+    ];
+  }
+}
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.text, required this.onRetry});
+  final String text;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(children: [
+          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.s600)),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ]),
+      );
+}
+
+class _Nothing extends StatelessWidget {
+  const _Nothing();
+  @override
+  Widget build(BuildContext context) =>
+      const Padding(padding: EdgeInsets.all(40), child: Text('Nothing in this family to show yet.', textAlign: TextAlign.center, style: TextStyle(color: C.s500)));
 }
 
 /// The logo and the search box, whose hint turns through the catalogue's big categories, each with its picture.
@@ -387,19 +648,22 @@ class _FamilyTab extends StatelessWidget {
   }
 }
 
-/// Alibaba's ways in: Source by category, Request for Quotation, Top Ranking, AFFHAN Shipping.
+/// Alibaba's ways in: Source by category, Request for Quotation, Top Ranking (the row below, on its Top Ranking),
+/// AFFHAN Shipping.
 class _WaysIn extends StatelessWidget {
-  const _WaysIn();
+  const _WaysIn({required this.onRanking});
+  final VoidCallback onRanking;
+  static const height = 62.0;
   @override
   Widget build(BuildContext context) {
     final ways = [
       ('Source by category', 'source', () => Shell.go(1)),
       ('Request for Quotation', 'request', () => showQuote(context)),
-      ('Top Ranking', 'ranking', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen()))),
+      ('Top Ranking', 'ranking', onRanking),
       ('AFFHAN Shipping', 'shipping', () => openWeb(context, '/shipping/')),
     ];
     return SizedBox(
-      height: 62,
+      height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
@@ -425,6 +689,208 @@ class _WaysIn extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _TileItem {
+  const _TileItem(this.label, this.image, this.onTap, {this.history = false});
+  final String label;
+  final String? image;
+  final VoidCallback onTap;
+  final bool history;
+}
+
+/// Alibaba's tiles (the owner's image 8): Browsing history with the latest picture, then the categories the account
+/// has looked at, each with its own picture; for anyone else, the catalogue's biggest kinds.
+class _Tiles extends StatelessWidget {
+  const _Tiles({required this.items});
+  final List<_TileItem> items;
+  static const height = 136.0;
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final t = items[i];
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: t.onTap,
+              child: SizedBox(
+                width: 98,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(height: MediaQuery.textScalerOf(context).scale(12) * 1.25 * 2 + 1, child: Text(t.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w700, color: C.s900))),
+                    const SizedBox(height: 5),
+                    Expanded(
+                      child: Stack(fit: StackFit.expand, children: [
+                        NetImg(t.image, width: 90, radius: 10),
+                        if (t.history)
+                          Positioned(
+                            left: 4,
+                            bottom: 4,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), shape: BoxShape.circle),
+                              child: const Icon(Icons.history_rounded, size: 14, color: C.s700),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The row of modes, as Alibaba's pills under its tiles: it stays under the families once it reaches them.
+class _ModesHeader extends SliverPersistentHeaderDelegate {
+  _ModesHeader({required this.mode, required this.onPick});
+  final _Mode mode;
+  final ValueChanged<_Mode> onPick;
+
+  static const _labels = {_Mode.products: 'Products', _Mode.inspirations: 'Inspirations', _Mode.ranking: 'Top Ranking'};
+
+  @override
+  double get minExtent => 50;
+  @override
+  double get maxExtent => 50;
+  @override
+  bool shouldRebuild(_ModesHeader old) => old.mode != mode;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      decoration: BoxDecoration(color: _bg, border: overlapsContent ? const Border(bottom: BorderSide(color: Color(0xB3E2E8F0))) : null),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+        children: [
+          for (final m in _Mode.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: m == mode ? C.s900 : Colors.white,
+                shape: StadiumBorder(side: BorderSide(color: m == mode ? C.s900 : C.s200)),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onPick(m),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    child: Center(child: Text(_labels[m]!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: m == mode ? Colors.white : C.s700))),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An inspiration, Alibaba's card (the owner's images 5 to 7): a category, what it holds and where it sits, and a row
+/// of its products; the header opens it. Alibaba's line counts searches; ours counts products, the figure we have.
+class _Inspiration extends StatelessWidget {
+  const _Inspiration({required this.node, required this.label, required this.parent, required this.products, this.read});
+  final CategoryNode node;
+  final String label;
+  final String? parent;
+  final Future<List<Product>> products;
+
+  /// The row as last read, so a card scrolled back to is drawn at once.
+  final List<Product>? read;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Product>>(
+      future: products,
+      initialData: read,
+      builder: (context, snap) {
+        final list = snap.data;
+        if (snap.hasError || (list != null && list.isEmpty)) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 0, 14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4))]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => openCategory(context, node),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(children: [
+                  ClipOval(child: SizedBox(width: 40, height: 40, child: NetImg(node.displayThumbnail, width: 40))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: C.s900)),
+                      const SizedBox(height: 2),
+                      Text(
+                        ['${fmtCount(node.recursiveProductCount)} products', if (parent != null) 'in $parent'].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: C.s500),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text('View all', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: C.brandDark)),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: C.brandDark),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 116 + 6 + MediaQuery.textScalerOf(context).scale(12) * 1.3 * 2 + 3,
+              child: list == null
+                  ? Row(children: [
+                      for (var i = 0; i < 3; i++)
+                        Container(width: 116, height: 116, margin: const EdgeInsets.only(right: 10, bottom: 40), decoration: BoxDecoration(color: C.tile, borderRadius: BorderRadius.circular(12))),
+                    ])
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(right: 12),
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (context, i) => _Mini(product: list[i]),
+                    ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini({required this.product});
+  final Product product;
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: product))),
+      child: SizedBox(
+        width: 116,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 116, height: 116, child: NetImg(product.imageUrl, width: 116, radius: 12)),
+          const SizedBox(height: 6),
+          Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: C.s800)),
+        ]),
       ),
     );
   }
