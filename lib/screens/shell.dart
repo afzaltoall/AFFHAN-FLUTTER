@@ -7,7 +7,7 @@ import 'auth.dart';
 import 'categories.dart';
 import 'home.dart';
 import 'inquiries.dart';
-import 'me.dart';
+import 'my_affhan.dart';
 
 /// The app's frame, as the phone website's (PhoneChrome): Home, Categories, Inquiries and My AFFHAN along the
 /// bottom, and, to someone not signed in, the invitation over them, which they may put away.

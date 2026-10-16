@@ -10,73 +10,8 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'auth.dart';
-import 'more.dart';
+import 'my_affhan.dart';
 import 'quote.dart';
-import 'shell.dart';
-
-/// My AFFHAN, as the website's (MyAffhanMenu, after Alibaba's My Alibaba): who is signed in, the rows, Settings,
-/// and AFFHAN's profiles.
-class MyAffhanScreen extends StatelessWidget {
-  const MyAffhanScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: const MeTitleBar(title: 'My AFFHAN', back: false),
-      body: ListenableBuilder(
-        listenable: Session.I,
-        builder: (context, _) {
-          final u = Session.I.user;
-          Future<void> signedIn(Widget page) async {
-            if (await requireSignIn(context, 'Sign in to see this') && context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-          }
-
-          return ListView(padding: EdgeInsets.zero, children: [
-            _Who(user: u),
-            MeRow(icon: Icons.chat_outlined, label: 'My Inquiries', onTap: () => Shell.go(2)),
-            MeRow(icon: Icons.directions_boat_outlined, label: 'My Shipments', onTap: () => signedIn(const ShipmentsScreen())),
-            MeRow(icon: Icons.favorite_border_rounded, label: 'Favourites', onTap: () => signedIn(const FavouritesScreen())),
-            MeRow(icon: Icons.schedule_rounded, label: 'Browsing history', onTap: () => signedIn(const HistoryScreen())),
-            MeRow(icon: Icons.info_outline_rounded, label: 'About Us', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutScreen()))),
-            MeRow(icon: Icons.work_outline_rounded, label: 'Careers', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CareersScreen()))),
-            MeRow(icon: Icons.help_outline_rounded, label: 'Help & Contact', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactScreen()))),
-            const MeBand(),
-            MeRow(icon: Icons.settings_outlined, label: 'Settings', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-            const MeBand(),
-            const FollowAffhan(),
-            const Padding(padding: EdgeInsets.only(top: 8, bottom: 28), child: Text('AFFHAN International Pvt Ltd', textAlign: TextAlign.center, style: TextStyle(fontFamily: kMeFont, fontSize: 12, color: Color(0xFF999999)))),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
-class _Who extends StatelessWidget {
-  const _Who({required this.user});
-  final Profile? user;
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: () => user == null ? requireSignIn(context, 'Sign in to AFFHAN') : Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-        child: SizedBox(
-          height: 77,
-          child: Row(children: [
-            const SizedBox(width: 13),
-            Avatar(image: user?.profileImage),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Text(user?.name ?? 'Sign in or Register', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 17.5, fontWeight: FontWeight.w700, color: C.meInk)),
-            ),
-            const SizedBox(width: 17),
-          ]),
-        ),
-      ),
-    );
-  }
-}
 
 /// The account's picture, or our own plain grey figure (the website's MyAffhanMenu Avatar).
 class Avatar extends StatelessWidget {
@@ -129,7 +64,7 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) {
           final u = Session.I.user;
           return ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24), children: [
-            if (u != null) ...[ProfileCard(user: u), const MeBand(), MeRow(label: 'Account information', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountInfoScreen())))],
+            if (u != null) ...[ProfileCard(user: u), const MeBand(), MeRow(label: 'Profile', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())))],
             MeRow(label: 'Privacy Policy', onTap: () => openWeb(context, '/privacy-policy/')),
             MeRow(label: 'Terms & Conditions', onTap: () => openWeb(context, '/terms-conditions/')),
             if (u != null)
@@ -157,37 +92,13 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// The account's details, each with its form (Settings' "Account information").
-class AccountInfoScreen extends StatelessWidget {
-  const AccountInfoScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: const MeTitleBar(title: 'Account information'),
-      body: ListenableBuilder(
-        listenable: Session.I,
-        builder: (context, _) {
-          final u = Session.I.user;
-          if (u == null) return const SizedBox.shrink();
-          return ListView(padding: EdgeInsets.zero, children: [
-            MeRow(label: 'Name', trailing: u.name, onTap: () => editName(context)),
-            MeRow(label: 'Email', trailing: u.email ?? '', onTap: () {}),
-            MeRow(label: 'Mobile number', trailing: u.phone ?? 'Add', onTap: () => editPhone(context)),
-            MeRow(label: 'Company', trailing: u.companyName ?? 'Add', onTap: () => editCompany(context)),
-            MeRow(label: 'Address', trailing: u.address.isComplete ? (u.address.city ?? '') : 'Add', onTap: () => editAddress(context)),
-            MeRow(label: u.hasPassword ? 'Change password' : 'Set a password', onTap: () => editPassword(context)),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
-/// Alibaba's "Complete your profile": how much is done as a ring, and each step left with its Add.
+/// Alibaba's "Complete your profile" (its new My Alibaba): how much is done as a ring; then the next two things to
+/// add, each with its icon, what it is for and its Add, a dotted line from one to the next. As a white card on My
+/// AFFHAN, plain on Settings.
 class ProfileCard extends StatefulWidget {
-  const ProfileCard({super.key, required this.user});
+  const ProfileCard({super.key, required this.user, this.card = false});
   final Profile user;
+  final bool card;
   @override
   State<ProfileCard> createState() => _ProfileCardState();
 }
@@ -197,66 +108,93 @@ class _ProfileCardState extends State<ProfileCard> {
   @override
   Widget build(BuildContext context) {
     final u = widget.user;
-    final steps = <(String, bool, Future<void> Function(BuildContext))>[
-      ('Add your full name', (u.firstName ?? '').isNotEmpty && (u.lastName ?? '').isNotEmpty, editName),
-      ('Add your mobile number', u.phone != null, editPhone),
-      ('Add your address', u.address.isComplete, editAddress),
-      ('Add your company', (u.companyName ?? '').isNotEmpty, editCompany),
-      ('Set a password', u.hasPassword, editPassword),
+    final steps = <(String, String, IconData, bool, Future<void> Function(BuildContext))>[
+      ('Add your full name', 'so our team greets you by name', Icons.badge_outlined, (u.firstName ?? '').isNotEmpty && (u.lastName ?? '').isNotEmpty, editName),
+      ('Add your mobile number', 'our sourcing team calls or WhatsApps you', Icons.phone_iphone_rounded, u.phone != null, editPhone),
+      ('Add your address', 'so we can quote delivery to your door', Icons.location_on_outlined, u.address.isComplete, editAddress),
+      ('Add your company', 'quotes prepared in your company\'s name', Icons.business_outlined, (u.companyName ?? '').isNotEmpty, editCompany),
+      ('Set a password', 'sign in with your email as well as Google', Icons.lock_outline_rounded, u.hasPassword, editPassword),
     ];
-    final done = steps.where((s) => s.$2).length;
+    final done = steps.where((s) => s.$4).length;
     final pct = (done * 100 / steps.length).round();
-    final left = steps.where((s) => !s.$2).toList();
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        InkWell(
-          onTap: left.isEmpty ? null : () => setState(() => _open = !_open),
-          child: Row(children: [
+    final left = steps.where((s) => !s.$4).take(2).toList();
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+        onTap: left.isEmpty ? null : () => setState(() => _open = !_open),
+        child: Row(children: [
+          SizedBox(
+            width: 52,
+            height: 52,
+            child: CustomPaint(
+              painter: _Ring(pct / 100),
+              child: Center(child: Text('$pct%', style: const TextStyle(fontFamily: kMeFont, fontSize: 13, fontWeight: FontWeight.w700, color: C.meInk))),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(child: Text(left.isEmpty ? 'Your profile is complete' : 'Complete your profile', style: const TextStyle(fontFamily: kMeFont, fontSize: 18, fontWeight: FontWeight.w700, color: C.meInk))),
+          if (left.isNotEmpty) Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 28, color: C.meInk),
+        ]),
+      ),
+      if (_open && left.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        for (var i = 0; i < left.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 11),
+              child: CustomPaint(size: const Size(1, 22), painter: _Dots()),
+            ),
+          Row(children: [
+            Icon(left[i].$3, size: 23, color: C.meInk),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(left[i].$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 15.5, fontWeight: FontWeight.w600, color: C.meInk)),
+                const SizedBox(height: 4),
+                if (i == 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFFFEFE6), borderRadius: BorderRadius.circular(6)),
+                    child: Text(left[i].$2, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: Color(0xFFC2410C))),
+                  )
+                else
+                  Text(left[i].$2, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.meText)),
+              ]),
+            ),
+            const SizedBox(width: 12),
             SizedBox(
-              width: 50,
-              height: 50,
-              child: CustomPaint(
-                painter: _Ring(pct / 100),
-                child: Center(child: Text('$pct%', style: const TextStyle(fontFamily: kMeFont, fontSize: 13, fontWeight: FontWeight.w700, color: C.meInk))),
+              height: 32,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(shape: const StadiumBorder(), side: const BorderSide(color: C.meInk), foregroundColor: C.meInk, backgroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w500)),
+                onPressed: () => left[i].$5(context),
+                child: const Text('Add'),
               ),
             ),
-            const SizedBox(width: 16),
-            Expanded(child: Text(left.isEmpty ? 'Your profile is complete' : 'Complete your profile', style: const TextStyle(fontFamily: kMeFont, fontSize: 17, fontWeight: FontWeight.w700, color: C.meInk))),
-            if (left.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 28, color: C.meInk)),
           ]),
-        ),
-        // One step at a time, as Alibaba: the next thing to add, and its Add. Done, the next one takes its place.
-        if (_open && left.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-            decoration: BoxDecoration(color: const Color(0xFFFFF6F1), borderRadius: BorderRadius.circular(12)),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(left.first.$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 15, fontWeight: FontWeight.w500, color: C.meInk)),
-                  const SizedBox(height: 3),
-                  Text('${steps.length - left.length + 1} of ${steps.length}', style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: Color(0xFF999999))),
-                ]),
-              ),
-              SizedBox(
-                height: 32,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(shape: const StadiumBorder(), side: const BorderSide(color: C.meInk), foregroundColor: C.meInk, backgroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18), textStyle: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w500)),
-                  onPressed: () => left.first.$3(context),
-                  child: const Text('Add'),
-                ),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 6),
         ],
-      ]),
-    );
+        const SizedBox(height: 4),
+      ],
+    ]);
+    if (widget.card) {
+      return Container(padding: const EdgeInsets.fromLTRB(16, 16, 12, 16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)), child: body);
+    }
+    return Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(16, 14, 12, 14), child: body);
   }
+}
+
+class _Dots extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFFCCCCCC)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (var y = 2.0; y < size.height - 1; y += 4) {
+      canvas.drawLine(Offset(0, y), Offset(0, y + 1.4), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Ring extends CustomPainter {

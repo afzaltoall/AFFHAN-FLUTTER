@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -22,7 +24,17 @@ class Session extends ChangeNotifier {
   bool ready = false;
   bool get signedIn => user != null;
 
+  /// Every account signed in on this phone, each with its own session, for Alibaba's "Switch account": the one
+  /// in use first. Kept in the phone's secure store, as the token is.
+  List<SavedAccount> accounts = [];
+
   Future<void> start() async {
+    try {
+      final raw = await _store.read(key: 'accounts');
+      if (raw != null) accounts = (jsonDecode(raw) as List).map((e) => SavedAccount.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      accounts = [];
+    }
     Api.token = await _store.read(key: 'auth_token');
     if (Api.token != null) {
       try {
@@ -39,8 +51,37 @@ class Session extends ChangeNotifier {
   Future<Profile?> refresh() async {
     final j = await Api.get('/mobile/auth/me/');
     user = Profile.fromJson((j as Map<String, dynamic>)['user'] as Map<String, dynamic>);
+    await _remember();
     notifyListeners();
     return user;
+  }
+
+  /// The account in use, first in the list, with its name and picture as they now are.
+  Future<void> _remember() async {
+    final u = user, t = Api.token;
+    if (u == null || t == null) return;
+    accounts = [SavedAccount(u.id, u.name, u.email, u.profileImage, t), ...accounts.where((a) => a.id != u.id)];
+    await _store.write(key: 'accounts', value: jsonEncode(accounts.map((a) => a.toJson()).toList()));
+  }
+
+  /// Use another account signed in on this phone. Its session may have ended; then it leaves the list.
+  Future<void> switchTo(SavedAccount a) async {
+    final before = Api.token;
+    Api.token = a.token;
+    try {
+      await refresh();
+      await _store.write(key: 'auth_token', value: a.token);
+      Favourites.I.load();
+    } on ApiException catch (e) {
+      Api.token = before;
+      if (e.status == 401) {
+        accounts = accounts.where((x) => x.id != a.id).toList();
+        await _store.write(key: 'accounts', value: jsonEncode(accounts.map((x) => x.toJson()).toList()));
+        notifyListeners();
+        throw ApiException(401, 'That account\'s sign-in has ended. Sign in to it again.');
+      }
+      rethrow;
+    }
   }
 
   Future<void> _adopt(dynamic j) async {
@@ -83,6 +124,9 @@ class Session extends ChangeNotifier {
       await Api.post('/mobile/auth/logout/');
     } catch (_) {}
     await _google.signOut().catchError((_) => null);
+    final id = user?.id;
+    accounts = accounts.where((a) => a.id != id).toList();
+    await _store.write(key: 'accounts', value: jsonEncode(accounts.map((a) => a.toJson()).toList()));
     await _forget();
   }
 
@@ -124,6 +168,16 @@ class Session extends ChangeNotifier {
 
   Future<void> resetPassword(String email, String resetToken, String password) async =>
       Api.post('/web/auth/reset-password/', {'email': email.trim(), 'resetToken': resetToken, 'newPassword': password});
+}
+
+/// An account signed in on this phone (Session.accounts).
+class SavedAccount {
+  const SavedAccount(this.id, this.name, this.email, this.image, this.token);
+  final String id, name;
+  final String? email, image;
+  final String token;
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'email': email, 'image': image, 'token': token};
+  factory SavedAccount.fromJson(Map<String, dynamic> j) => SavedAccount('${j['id']}', '${j['name']}', j['email'] as String?, j['image'] as String?, '${j['token']}');
 }
 
 /// The hearts on every product: the account's saved products (the website's own route, which takes the token).
