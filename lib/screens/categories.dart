@@ -7,10 +7,16 @@ import '../widgets/ui.dart';
 import 'home.dart';
 import 'product.dart';
 import 'quote.dart';
+import 'rankings.dart';
+import 'search.dart';
 
-/// The Categories tab, as the website's (PhoneCategoryBrowser, after Alibaba's): a rail down the left, For you
-/// first, then every category the menu lists at its top, largest first; the one picked fills the right with its
-/// groups as round pictures three across and "View all", then "Get product inspiration", two across.
+/// The rail's own entries, before the families.
+const _featured = '__featured';
+
+/// The Categories tab after Alibaba's (the owner's screenshots, 2026-10-16): its title; a rail down the left, For
+/// you and Featured first, then every family the menu lists at its top, largest first. For you is our banner,
+/// Recommendations (Top Ranking first, its leaders marked), each category's No. 1, then products; Featured is themed
+/// groups of categories; a family is its groups as round pictures three across, "View all" in each.
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
   @override
@@ -19,6 +25,8 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   List<CategoryNode> _rail = [], _minor = [], _popular = [];
+  Map<String, CategoryNode> _index = {};
+  List<RankGroup> _leaders = [];
   String? _picked; // null: For you
   bool _failed = false;
   final _right = ScrollController();
@@ -40,16 +48,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     setState(() {
       _failed = false;
       _rail = rail;
+      _index = indexTree(t);
       _minor = t.where((n) => !isGridEligibleRoot(n)).toList();
-      _popular = popular.take(18).toList();
+      _popular = popular.take(17).toList();
     });
+    // Top Ranking's first cards: the leaders marked in Recommendations, and each one's No. 1.
+    try {
+      final (groups, _) = await fetchRanking(tab: 'hot', offset: 0, limit: 12);
+      if (mounted) setState(() => _leaders = groups);
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    final node = _picked == null ? null : _rail.where((n) => n.id == _picked).firstOrNull;
+    final node = _picked == null || _picked == _featured ? null : _rail.where((n) => n.id == _picked).firstOrNull;
     return Column(children: [
-      _CategoriesTop(),
+      const _CategoriesTop(),
       Expanded(
         child: _failed
             ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load the categories', text: 'Check your connection and try again.', action: 'Try again', onAction: () {
@@ -64,6 +78,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       color: C.s100,
                       child: ListView(padding: EdgeInsets.zero, children: [
                         _RailItem(label: 'For you', on: _picked == null, onTap: () => _pick(null)),
+                        _RailItem(label: 'Featured', on: _picked == _featured, onTap: () => _pick(_featured)),
                         for (final n in _rail) _RailItem(label: n.name, on: _picked == n.id, onTap: () => _pick(n.id)),
                       ]),
                     ),
@@ -72,7 +87,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         key: ValueKey(_picked ?? 'for-you'),
                         controller: _right,
                         node: node,
+                        featured: _picked == _featured,
                         popular: [..._popular, ..._minor],
+                        leaders: _leaders,
+                        index: _index,
                       ),
                     ),
                   ]),
@@ -86,7 +104,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 }
 
+/// Alibaba's head of its Categories: the title, the search and the photo search.
 class _CategoriesTop extends StatelessWidget {
+  const _CategoriesTop();
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -94,26 +114,12 @@ class _CategoriesTop extends StatelessWidget {
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
       child: Container(
         height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.only(left: 16, right: 4),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.s100))),
         child: Row(children: [
-          Image.asset('assets/images/logo.png', width: 40, height: 40),
-          const SizedBox(width: 10),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => openSearch(context),
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(color: C.s100, borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xCCE2E8F0))),
-                child: const Row(children: [
-                  Icon(Icons.search_rounded, size: 19, color: C.s500),
-                  SizedBox(width: 8),
-                  Text('Search products', style: TextStyle(fontSize: 14, color: C.s500)),
-                ]),
-              ),
-            ),
-          ),
+          const Expanded(child: Text('Categories', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.3))),
+          IconButton(onPressed: () => openSearch(context), tooltip: 'Search', icon: const Icon(Icons.search_rounded, size: 26, color: C.s800)),
+          IconButton(onPressed: () => openPhotoSearch(context), tooltip: 'Search by photo', icon: const Icon(Icons.photo_camera_outlined, size: 24, color: C.s800)),
         ]),
       ),
     );
@@ -145,10 +151,13 @@ class _RailItem extends StatelessWidget {
 }
 
 class _RightPane extends StatefulWidget {
-  const _RightPane({super.key, required this.controller, required this.node, required this.popular});
+  const _RightPane({super.key, required this.controller, required this.node, required this.featured, required this.popular, required this.leaders, required this.index});
   final ScrollController controller;
   final CategoryNode? node;
+  final bool featured;
   final List<CategoryNode> popular;
+  final List<RankGroup> leaders;
+  final Map<String, CategoryNode> index;
   @override
   State<_RightPane> createState() => _RightPaneState();
 }
@@ -204,11 +213,11 @@ class _RightPaneState extends State<_RightPane> {
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
         sliver: SliverList.list(children: [
-          if (node == null) ...[
-            const Text('Recommendations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
-            const SizedBox(height: 12),
-            _KindGrid(kinds: widget.popular),
-          ] else ...[
+          if (widget.featured)
+            ..._themes()
+          else if (node == null)
+            ..._forYou()
+          else ...[
             Text(node.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
             if (node.promotedCopy && node.promotedParentName != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('In ${node.promotedParentName}', style: const TextStyle(fontSize: 12, color: C.s500))),
             const SizedBox(height: 12),
@@ -243,6 +252,66 @@ class _RightPaneState extends State<_RightPane> {
     ]);
   }
 
+  /// For you: our banner; Recommendations, Top Ranking first and its first three marked TOP (the best-stocked: we
+  /// have no sales figures, and none are claimed; six marked every circle of the first two rows); then each leading
+  /// category's No. 1.
+  List<Widget> _forYou() {
+    final leaders = widget.leaders.map((g) => g.id).take(3).toSet();
+    return [
+      const _Banner(),
+      const SizedBox(height: 18),
+      const Text('Recommendations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
+      const SizedBox(height: 12),
+      _KindGrid(kinds: widget.popular, top: leaders, lead: const _RankingCell()),
+      if (widget.leaders.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Row(children: [
+          const Expanded(child: Text('No. 1 in each category', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900))),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen())),
+            child: const Row(children: [
+              Text('See all', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: C.brandDark)),
+              Icon(Icons.chevron_right_rounded, size: 18, color: C.brandDark),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 112 + 6 + MediaQuery.textScalerOf(context).scale(12) * 1.3 * 2 + 2 + MediaQuery.textScalerOf(context).scale(11) * 1.4 + 2,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: widget.leaders.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) => _NumberOne(group: widget.leaders[i]),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Featured: themed groups of real categories, each under its peach band (Alibaba's Featured). Chosen by hand
+  /// from the catalogue, as Alibaba's are; a theme with fewer than three of its categories found is left out.
+  List<Widget> _themes() {
+    final byName = <String, CategoryNode>{};
+    for (final n in widget.index.values) {
+      final k = n.name.trim().toLowerCase();
+      final had = byName[k];
+      if (n.recursiveProductCount > 0 && (had == null || n.recursiveProductCount > had.recursiveProductCount)) byName[k] = n;
+    }
+    final out = <Widget>[];
+    for (final t in _kThemes) {
+      final kinds = t.$3.map((name) => byName[name.toLowerCase()]).whereType<CategoryNode>().toList();
+      if (kinds.length < 3) continue;
+      out
+        ..add(_ThemeBand(title: t.$1, line: t.$2, pictures: kinds.map((k) => k.displayThumbnail).whereType<String>().take(2).toList()))
+        ..add(const SizedBox(height: 12))
+        ..add(_KindGrid(kinds: kinds))
+        ..add(const SizedBox(height: 20));
+    }
+    return out;
+  }
+
   List<Widget> _groups(CategoryNode family) {
     final groups = family.children.where((g) => g.recursiveProductCount > 0).toList();
     if (groups.isEmpty) {
@@ -273,14 +342,184 @@ class _RightPaneState extends State<_RightPane> {
   }
 }
 
+/// Featured's themes: a title, what it holds, and the catalogue's own category names.
+const _kThemes = <(String, String, List<String>)>[
+  ('Festive & party', 'Decorations, party supplies and wedding favours', ['Festive & Party Supplies', 'Event & Party Supplies', 'Christmas Decoration Supplies', 'Wedding & Engagement', 'Party Masks', 'Wedding Hair Jewelry']),
+  ('Make the home', 'Furniture, storage, kitchens and lighting', ['Furniture', 'Home Office Storage', 'Kitchen Storage', 'Indoor Lighting', 'Bathroom Storage', 'Storage Bottles & Jars']),
+  ('Wardrobe refresh', 'Tops, tees, jackets and trousers', ['Tops & Sets', 'T-Shirts', 'Outerwear & Jackets', 'Casual Pants', 'Man Hoodies & Sweatshirts', 'Sweaters']),
+  ('Phones & gadgets', 'Cases, accessories, earphones and smart watches', ['Cases & Covers', 'Mobile Phone Accessories', 'Earphones & Headphones', 'Smart Watches', 'Silicone Cases', 'Leather Cases']),
+  ('Beauty & self-care', 'Skin care, makeup, nails and hair', ['Skin Care', 'Makeup', 'Beauty Tools', 'Nail Art & Tools', 'Hair & Accessories', 'Face Skin Care Tools']),
+  ('For pets', 'Clothes, toys, beds and walking gear', ['Pet Apparels', 'Pet Toys', 'Pet Collars, Harnesses & Accessories', 'Pet Bedding', 'Pet Drinking & Feeding', 'Pet Furnitures']),
+  ('Sports & outdoors', 'Sportswear, camping, fitness and fishing', ['Sportswear', 'Camping & Hiking', 'Fitness & Bodybuilding', 'Cycling', 'Fishing', 'Other Sports Equipment']),
+  ('Kids & baby', 'Toys, figures and baby clothing', ['Toys & Hobbies', 'Action & Toy Figures', 'Baby Clothing', 'Baby & Mother', 'Baby Rompers', "Baby's First Walkers"]),
+  ('On the road', 'Car and motorcycle parts and gadgets', ['Auto Replacement Parts', 'Motorcycle Accessories & Parts', 'Car Electronics', 'Car Lights', 'Car Stickers', 'Vehicle Camera']),
+  ('Jewelry & watches', 'Earrings, necklaces, rings and watches', ['Earrings', 'Necklace & Pendants', 'Rings', 'Bracelets & Bangles', "Men's Watches", "Women's Watches"]),
+];
+
+/// For you's banner: AFFHAN's own offer (Alibaba puts its own there), and the way to it.
+class _Banner extends StatelessWidget {
+  const _Banner();
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showQuote(context),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brandDeep, C.brandDark, C.brand])),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Source anything from China', style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 4),
+                Text('Verified factories, checked by our team, shipped to your door', style: TextStyle(fontSize: 11.5, height: 1.35, color: Colors.white.withValues(alpha: 0.86))),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                  child: const Text('Request a quote', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.brandDark)),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Image.asset('assets/ways-in/request.webp', width: 58, height: 58),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Featured's peach band: the theme, what it holds, and two of its pictures.
+class _ThemeBand extends StatelessWidget {
+  const _ThemeBand({required this.title, required this.line, required this.pictures});
+  final String title, line;
+  final List<String> pictures;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xFFFFE2CF), Color(0xFFFFF3EA)]),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF7C2D12))),
+            const SizedBox(height: 2),
+            Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.3, color: Color(0xFF9A3412))),
+          ]),
+        ),
+        if (pictures.isNotEmpty)
+          SizedBox(
+            width: 30.0 + 26 * pictures.length,
+            height: 44,
+            child: Stack(children: [
+              for (var i = 0; i < pictures.length; i++)
+                Positioned(
+                  right: 26.0 * (pictures.length - 1 - i),
+                  top: 0,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: Colors.white, width: 2)),
+                    clipBehavior: Clip.antiAlias,
+                    child: NetImg(pictures[i], width: 44),
+                  ),
+                ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Recommendations' first circle: Top Ranking, in its trophy gold.
+class _RankingCell extends StatelessWidget {
+  const _RankingCell();
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen())),
+      behavior: HitTestBehavior.opaque,
+      child: Column(children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF4D6), Color(0xFFFDE68A)])),
+            padding: const EdgeInsets.all(14),
+            child: Image.asset('assets/ways-in/ranking.webp'),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text('Top Ranking', maxLines: 2, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.2, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+      ]),
+    );
+  }
+}
+
+/// A leading category's No. 1 (Top Ranking's first card of it): the picture with its medal, the name, the category.
+class _NumberOne extends StatelessWidget {
+  const _NumberOne({required this.group});
+  final RankGroup group;
+  @override
+  Widget build(BuildContext context) {
+    final p = group.products.first.$1;
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))),
+      child: SizedBox(
+        width: 112,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 112,
+            height: 112,
+            child: Stack(fit: StackFit.expand, children: [
+              NetImg(p.imageUrl, width: 112, radius: 12),
+              Positioned(
+                left: 0,
+                top: 0,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)]),
+                    borderRadius: BorderRadius.only(topLeft: Radius.circular(12), bottomRight: Radius.circular(10)),
+                  ),
+                  child: const Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: C.s800)),
+          const SizedBox(height: 2),
+          Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.4, color: C.s500)),
+        ]),
+      ),
+    );
+  }
+}
+
 class _KindGrid extends StatelessWidget {
-  const _KindGrid({required this.kinds, this.all});
+  const _KindGrid({required this.kinds, this.all, this.top = const {}, this.lead});
   final List<CategoryNode> kinds;
   final CategoryNode? all;
+
+  /// The categories leading Top Ranking, marked TOP.
+  final Set<String> top;
+
+  /// A first cell of its own (For you's Top Ranking).
+  final Widget? lead;
+
   @override
   Widget build(BuildContext context) {
     final cells = <Widget>[
-      for (final k in kinds) _Kind(label: k.name, image: k.displayThumbnail, onTap: () => openCategory(context, k)),
+      ?lead,
+      for (final k in kinds) _Kind(label: k.name, image: k.displayThumbnail, top: top.contains(k.id), onTap: () => openCategory(context, k)),
       if (all != null) _Kind(label: 'View all', onTap: () => openCategory(context, all!), icon: Icons.grid_view_rounded),
     ];
     return GridView.count(
@@ -297,10 +536,11 @@ class _KindGrid extends StatelessWidget {
 }
 
 class _Kind extends StatelessWidget {
-  const _Kind({required this.label, required this.onTap, this.image, this.icon});
+  const _Kind({required this.label, required this.onTap, this.image, this.icon, this.top = false});
   final String label;
   final String? image;
   final IconData? icon;
+  final bool top;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -310,11 +550,30 @@ class _Kind extends StatelessWidget {
       child: Column(children: [
         AspectRatio(
           aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(shape: BoxShape.circle, color: C.s100, border: Border.all(color: const Color(0xB3E2E8F0))),
-            clipBehavior: Clip.antiAlias,
-            child: icon != null ? Icon(icon, size: 24, color: C.s500) : NetImg(image, width: 72),
-          ),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: C.s100, border: Border.all(color: const Color(0xB3E2E8F0))),
+                clipBehavior: Clip.antiAlias,
+                child: icon != null ? Icon(icon, size: 24, color: C.s500) : NetImg(image, width: 72),
+              ),
+            ),
+            // Alibaba's flame, as Top Ranking's gold: one of the categories leading it.
+            if (top)
+              Positioned(
+                right: -2,
+                top: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)]),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Text('TOP', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.4, color: Colors.white)),
+                ),
+              ),
+          ]),
         ),
         const SizedBox(height: 6),
         Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.2, color: C.s700)),
