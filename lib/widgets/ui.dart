@@ -30,8 +30,7 @@ class NetImg extends StatelessWidget {
         imageUrl: src,
         fit: fit,
         fadeInDuration: const Duration(milliseconds: 120),
-        color: blend ? C.tile : null,
-        colorBlendMode: blend ? BlendMode.multiply : null,
+        // No colour blending: the website's multiply left pictures blank on the phone (the owner, 2026-10-16).
         placeholder: (_, _) => Container(color: C.tile),
         errorWidget: (_, _, _) => empty,
       ),

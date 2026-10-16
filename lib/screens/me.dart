@@ -128,21 +128,13 @@ class SettingsScreen extends StatelessWidget {
         listenable: Session.I,
         builder: (context, _) {
           final u = Session.I.user;
-          return ListView(padding: EdgeInsets.zero, children: [
-            if (u != null) ...[ProfileCard(user: u), const MeBand()],
-            if (u != null) ...[
-              MeRow(label: 'Name', trailing: u.name, onTap: () => editName(context)),
-              MeRow(label: 'Mobile number', trailing: u.phone ?? 'Add', onTap: () => editPhone(context)),
-              MeRow(label: 'Company', trailing: u.companyName ?? 'Add', onTap: () => editCompany(context)),
-              MeRow(label: 'Address', trailing: u.address.isComplete ? (u.address.city ?? '') : 'Add', onTap: () => editAddress(context)),
-              MeRow(label: u.hasPassword ? 'Change password' : 'Set a password', onTap: () => editPassword(context)),
-              const MeBand(),
-            ],
+          return ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24), children: [
+            if (u != null) ...[ProfileCard(user: u), const MeBand(), MeRow(label: 'Account information', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountInfoScreen())))],
             MeRow(label: 'Privacy Policy', onTap: () => openWeb(context, '/privacy-policy/')),
             MeRow(label: 'Terms & Conditions', onTap: () => openWeb(context, '/terms-conditions/')),
             if (u != null)
               Padding(
-                padding: const EdgeInsets.only(top: 22, bottom: 30),
+                padding: const EdgeInsets.only(top: 22, bottom: 8),
                 child: Center(
                   child: SizedBox(
                     width: 167,
@@ -158,6 +150,33 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// The account's details, each with its form (Settings' "Account information").
+class AccountInfoScreen extends StatelessWidget {
+  const AccountInfoScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: const MeTitleBar(title: 'Account information'),
+      body: ListenableBuilder(
+        listenable: Session.I,
+        builder: (context, _) {
+          final u = Session.I.user;
+          if (u == null) return const SizedBox.shrink();
+          return ListView(padding: EdgeInsets.zero, children: [
+            MeRow(label: 'Name', trailing: u.name, onTap: () => editName(context)),
+            MeRow(label: 'Email', trailing: u.email ?? '', onTap: () {}),
+            MeRow(label: 'Mobile number', trailing: u.phone ?? 'Add', onTap: () => editPhone(context)),
+            MeRow(label: 'Company', trailing: u.companyName ?? 'Add', onTap: () => editCompany(context)),
+            MeRow(label: 'Address', trailing: u.address.isComplete ? (u.address.city ?? '') : 'Add', onTap: () => editAddress(context)),
+            MeRow(label: u.hasPassword ? 'Change password' : 'Set a password', onTap: () => editPassword(context)),
           ]);
         },
       ),
@@ -208,34 +227,32 @@ class _ProfileCardState extends State<ProfileCard> {
             if (left.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 28, color: C.meInk)),
           ]),
         ),
+        // One step at a time, as Alibaba: the next thing to add, and its Add. Done, the next one takes its place.
         if (_open && left.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(color: const Color(0xFFFFF6F1), borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(left.first.$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 15, fontWeight: FontWeight.w500, color: C.meInk)),
+                  const SizedBox(height: 3),
+                  Text('${steps.length - left.length + 1} of ${steps.length}', style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: Color(0xFF999999))),
+                ]),
+              ),
+              SizedBox(
+                height: 32,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(shape: const StadiumBorder(), side: const BorderSide(color: C.meInk), foregroundColor: C.meInk, backgroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18), textStyle: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w500)),
+                  onPressed: () => left.first.$3(context),
+                  child: const Text('Add'),
+                ),
+              ),
+            ]),
+          ),
           const SizedBox(height: 6),
-          for (final s in left)
-            Padding(
-              padding: const EdgeInsets.only(top: 10, right: 8),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 15, fontWeight: FontWeight.w500, color: C.meInk)),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: Container(height: 3, color: const Color(0xFFFFE8DD), alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: 0.08, child: Container(color: const Color(0xFFFF6A00)))),
-                    ),
-                  ]),
-                ),
-                const SizedBox(width: 18),
-                SizedBox(
-                  height: 32,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(shape: const StadiumBorder(), side: const BorderSide(color: C.meInk), foregroundColor: C.meInk, padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w500)),
-                    onPressed: () => s.$3(context),
-                    child: const Text('Add'),
-                  ),
-                ),
-              ]),
-            ),
-          const SizedBox(height: 8),
         ],
       ]),
     );
