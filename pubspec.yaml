@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.13.2
@@ -46,8 +46,13 @@ dependencies:
   flutter_widget_from_html_core: ^0.17.3
   url_launcher: ^6.3.2
   image_picker: ^1.2.3
-  video_player: ^2.14.0
-
+  http_parser: ^4.1.2
+  image: ^4.12.0
+  shared_preferences: ^2.5.6
+  cached_network_image: ^4.0.4
+  flutter_svg: ^2.3.0
+  phone_numbers_parser: ^9.0.28
+  intl: ^0.20.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -73,6 +78,24 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/ways-in/
+    - assets/fonts/OFL.txt
+
+  # The website's typeface (affhan.com sets Plus Jakarta Sans everywhere but My AFFHAN, which is Roboto, the
+  # phone's own). Static weights, SIL Open Font License (assets/fonts/OFL.txt, registered in main.dart).
+  fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

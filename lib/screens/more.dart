@@ -1,0 +1,316 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../core/api.dart';
+import '../data/company.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets/ui.dart';
+import 'product.dart';
+import 'quote.dart';
+
+/// The account's own lists, each from the website's route, which takes the app's sign-in: Favourites, Browsing
+/// history, My Shipments; and AFFHAN's own pages: About Us, Careers, Help & Contact.
+
+class FavouritesScreen extends StatelessWidget {
+  const FavouritesScreen({super.key});
+  @override
+  Widget build(BuildContext context) => _ProductList(
+        title: 'Favourites',
+        load: () async => (((await Api.get('/web/account/favourites/')) as Map)['favourites'] as List? ?? []).cast<Map<String, dynamic>>(),
+        empty: const ('No favourites yet', 'Tap the heart on any product to keep it here.'),
+      );
+}
+
+class HistoryScreen extends StatelessWidget {
+  const HistoryScreen({super.key});
+  @override
+  Widget build(BuildContext context) => _ProductList(
+        title: 'Browsing history',
+        load: () async => (((await Api.get('/web/account/history/')) as Map)['history'] as List? ?? []).cast<Map<String, dynamic>>(),
+        clear: () => Api.delete('/web/account/history/'),
+        empty: const ('Nothing viewed yet', 'Products you open while signed in appear here.'),
+      );
+}
+
+class _ProductList extends StatefulWidget {
+  const _ProductList({required this.title, required this.load, required this.empty, this.clear});
+  final String title;
+  final Future<List<Map<String, dynamic>>> Function() load;
+  final Future<dynamic> Function()? clear;
+  final (String, String) empty;
+  @override
+  State<_ProductList> createState() => _ProductListState();
+}
+
+class _ProductListState extends State<_ProductList> {
+  List<Product>? _items;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  Future<void> _run() async {
+    try {
+      final rows = await widget.load();
+      if (mounted) setState(() => _items = rows.map(Product.fromJson).toList());
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: pageBar(widget.title, actions: [
+        if (widget.clear != null && (_items?.isNotEmpty ?? false))
+          TextButton(
+            onPressed: () async {
+              await widget.clear!();
+              if (mounted) setState(() => _items = []);
+            },
+            child: const Text('Clear'),
+          ),
+      ]),
+      body: _error != null
+          ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load this', text: _error!, action: 'Try again', onAction: () {
+              setState(() => _error = null);
+              _run();
+            })
+          : _items == null
+              ? const Center(child: CircularProgressIndicator())
+              : _items!.isEmpty
+                  ? EmptyState(icon: Icons.inventory_2_outlined, title: widget.empty.$1, text: widget.empty.$2)
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
+                      itemCount: _items!.length,
+                      itemBuilder: (context, i) {
+                        final p = _items![i];
+                        return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+                      },
+                    ),
+    );
+  }
+}
+
+class ShipmentsScreen extends StatefulWidget {
+  const ShipmentsScreen({super.key});
+  @override
+  State<ShipmentsScreen> createState() => _ShipmentsScreenState();
+}
+
+class _ShipmentsScreenState extends State<ShipmentsScreen> {
+  List<Shipment>? _rows;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.get('/account/shipments/').then((j) {
+      if (mounted) setState(() => _rows = (((j as Map)['shipments'] as List?) ?? []).map((e) => Shipment.fromJson(e as Map<String, dynamic>)).toList());
+    }).catchError((Object e) {
+      if (mounted) setState(() => _error = '$e');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: C.s50,
+      appBar: pageBar('My Shipments'),
+      body: _error != null
+          ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your shipments', text: _error!)
+          : _rows == null
+              ? const Center(child: CircularProgressIndicator())
+              : _rows!.isEmpty
+                  ? EmptyState(icon: Icons.directions_boat_outlined, title: 'No shipments yet', text: 'Freight quotes you request from AFFHAN Shipping appear here.', action: 'Get a freight quote', onAction: () => openWeb(context, '/shipping/'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: _rows!.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, i) {
+                        final s = _rows![i];
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.s100)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [
+                              Expanded(child: Text(s.reference, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: C.brandDark))),
+                              if (s.createdAt != null) Text(DateFormat('d MMM yyyy').format(s.createdAt!.toLocal()), style: const TextStyle(fontSize: 12.5, color: C.s500)),
+                            ]),
+                            const SizedBox(height: 8),
+                            Text(s.commodity, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900)),
+                            const SizedBox(height: 6),
+                            Text('${s.from}  →  ${s.to}', style: const TextStyle(fontSize: 13.5, color: C.s600)),
+                            const SizedBox(height: 4),
+                            Text([s.mode, if (s.cbm.isNotEmpty) '${s.cbm} CBM', if (s.weightKg.isNotEmpty) '${s.weightKg} kg'].where((x) => x.isNotEmpty).join('  ·  '), style: const TextStyle(fontSize: 12.5, color: C.s500)),
+                          ]),
+                        );
+                      },
+                    ),
+    );
+  }
+}
+
+/// AFFHAN's profiles, each by its site (brand.ts SOCIAL_PROFILES), as My AFFHAN's foot on the website.
+class FollowAffhan extends StatelessWidget {
+  const FollowAffhan({super.key});
+  static const _links = [
+    ('Facebook', 'https://www.facebook.com/affhaninternational', Icons.facebook_rounded),
+    ('Instagram', 'https://www.instagram.com/affhanglobal', Icons.camera_alt_outlined),
+    ('YouTube', 'https://www.youtube.com/@affhan_global', Icons.play_circle_outline_rounded),
+    ('LinkedIn', 'https://www.linkedin.com/company/affhanglobal/', Icons.business_center_outlined),
+    ('TikTok', 'https://www.tiktok.com/@affhan_global', Icons.music_note_rounded),
+    ('X', 'https://x.com/affhan_shipping', Icons.close_rounded),
+  ];
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Follow AFFHAN', style: TextStyle(fontFamily: kMeFont, fontSize: 13, color: Color(0xFF999999))),
+        const SizedBox(height: 12),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          for (final l in _links)
+            GestureDetector(
+              onTap: () => openExternal(context, l.$2),
+              child: SizedBox(
+                width: 52,
+                child: Column(children: [
+                  Container(width: 40, height: 40, decoration: const BoxDecoration(color: Color(0xFFF5F5F7), shape: BoxShape.circle), child: Icon(l.$3, size: 20, color: C.meInk)),
+                  const SizedBox(height: 6),
+                  Text(l.$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 11, color: C.meText)),
+                ]),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: pageBar('About Us'),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+        const Text('AFFHAN INTERNATIONAL PVT LTD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: C.brandDark)),
+        const SizedBox(height: 8),
+        const Text('Sourcing from China, since $kFoundedYear', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const SizedBox(height: 14),
+        const Text('We find the factory, check the goods before they are packed, and move them to your door. The catalogue in this app is a guide to what we can source — not stock we hold — which is why nothing in it carries a price: every quote is built for what you ask.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
+        const SizedBox(height: 12),
+        const Text('Being in Guangzhou matters more than it sounds. It means someone can stand in the supplier\'s building and check the goods before they are packed — while a fault is still the factory\'s to fix, not yours.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
+        const SizedBox(height: 24),
+        const Text('What we do', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const SizedBox(height: 10),
+        for (final s in kServices)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.check_circle_rounded, size: 20, color: C.brand)),
+              const SizedBox(width: 10),
+              Expanded(child: Text.rich(TextSpan(text: '${s.$1}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900), children: [TextSpan(text: s.$2, style: const TextStyle(fontWeight: FontWeight.w400, color: C.s600))]), style: const TextStyle(fontSize: 14.5, height: 1.5))),
+            ]),
+          ),
+        const SizedBox(height: 14),
+        const Text('Our offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const SizedBox(height: 10),
+        for (final o in kOffices)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.location_on_outlined, color: C.brandDark),
+            title: Text('${o.city}, ${o.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: o.note == null ? null : Text(o.note!),
+          ),
+      ]),
+    );
+  }
+}
+
+class CareersScreen extends StatelessWidget {
+  const CareersScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: pageBar('Careers'),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+        const Text('Find your place in the crossing', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const SizedBox(height: 14),
+        const Text('Real ownership from day one. Learn the craft of sourcing, QC and freight from a team that has been shipping since 2000 — and rise as fast as your ambition. What you can do matters more than where you studied.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
+        const SizedBox(height: 22),
+        for (final s in kServices.take(4))
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: C.s50, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.s100)),
+            child: Text.rich(TextSpan(text: '${s.$1}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900), children: [TextSpan(text: s.$2, style: const TextStyle(fontWeight: FontWeight.w400, color: C.s600))]), style: const TextStyle(fontSize: 14, height: 1.5)),
+          ),
+        const SizedBox(height: 14),
+        PrimaryButton(label: 'Send us your CV', icon: Icons.mail_outline_rounded, onPressed: () => openExternal(context, 'mailto:$kContactEmail?subject=${Uri.encodeComponent('Careers at AFFHAN')}')),
+        const SizedBox(height: 10),
+        const Text('We read every application ourselves.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.s500)),
+      ]),
+    );
+  }
+}
+
+class ContactScreen extends StatelessWidget {
+  const ContactScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final head = kOffices.first;
+    return Scaffold(
+      appBar: pageBar('Help & Contact'),
+      body: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+        const Text('Talk to the sourcing team', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const SizedBox(height: 12),
+        const Text('Tell us what you need and the quantity. We come back with a quote based on your specification — there is no price list, because what a thing costs depends on what you are asking for.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
+        const SizedBox(height: 20),
+        PrimaryButton(label: 'Request a quotation', icon: Icons.request_quote_outlined, onPressed: () => showQuote(context)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _ContactButton(icon: Icons.call_outlined, label: 'Call', onTap: () => openExternal(context, 'tel:${head.phone.replaceAll(' ', '')}'))),
+          const SizedBox(width: 10),
+          Expanded(child: _ContactButton(icon: Icons.chat_outlined, label: 'WhatsApp', onTap: () => openExternal(context, 'https://wa.me/${head.phone.replaceAll(RegExp(r'\D'), '')}'))),
+          const SizedBox(width: 10),
+          Expanded(child: _ContactButton(icon: Icons.mail_outline_rounded, label: 'Email', onTap: () => openExternal(context, 'mailto:$kContactEmail'))),
+        ]),
+        const SizedBox(height: 26),
+        const Text('Head office', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const SizedBox(height: 8),
+        const Text('AFFHAN INTERNATIONAL PVT LTD\n$kHeadOfficeAddress', style: TextStyle(fontSize: 14.5, height: 1.6, color: C.s700)),
+        const SizedBox(height: 20),
+        const Text('Offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        for (final o in kOffices)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('${o.city}, ${o.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(o.phone),
+            trailing: IconButton(icon: const Icon(Icons.call_outlined, color: C.brandDark), onPressed: () => openExternal(context, 'tel:${o.phone.replaceAll(' ', '')}')),
+          ),
+      ]),
+    );
+  }
+}
+
+class _ContactButton extends StatelessWidget {
+  const _ContactButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 64), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), side: const BorderSide(color: C.s200), foregroundColor: C.s800),
+      onPressed: onTap,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: C.brandDark), const SizedBox(height: 4), Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))]),
+    );
+  }
+}

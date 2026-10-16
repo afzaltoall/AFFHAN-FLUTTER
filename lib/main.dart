@@ -1,22 +1,31 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'screens/main_navigation_screen.dart';
+import 'core/session.dart';
+import 'screens/shell.dart';
 import 'theme.dart';
 
-void main() => runApp(const AffhanApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Plus Jakarta Sans, the website's typeface, ships under the SIL Open Font License, listed with the others.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.white, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
+  Session.I.start();
+  runApp(const AffhanApp());
+}
 
 class AffhanApp extends StatelessWidget {
   const AffhanApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AFFHAN',
-      // The DEBUG ribbon obscures the top-right corner, which is where the
-      // menu control sits. Off, so the layout can be judged as shipped.
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: const MainNavigationScreen(),
+      theme: buildTheme(),
+      home: const Shell(),
     );
   }
 }

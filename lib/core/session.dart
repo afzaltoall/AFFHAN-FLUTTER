@@ -1,0 +1,209 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../models.dart';
+import 'api.dart';
+
+/// Who is signed in. The token sits where the old app kept it ('auth_token'), so an update keeps people signed in.
+class Session extends ChangeNotifier {
+  Session._();
+  static final Session I = Session._();
+
+  final _store = const FlutterSecureStorage();
+  final _google = GoogleSignIn(
+    // The Web client ID, not the Android one: Google issues the idToken against this audience and the server
+    // verifies it with the same value (GOOGLE_WEB_CLIENT_ID).
+    serverClientId: '677184552842-89dji974psu8n8r043r4t0gcg8dett88.apps.googleusercontent.com',
+    scopes: ['email'],
+  );
+
+  Profile? user;
+  bool ready = false;
+  bool get signedIn => user != null;
+
+  Future<void> start() async {
+    Api.token = await _store.read(key: 'auth_token');
+    if (Api.token != null) {
+      try {
+        await refresh();
+      } on ApiException catch (e) {
+        if (e.status == 401) await _forget();
+      }
+    }
+    ready = true;
+    notifyListeners();
+    if (signedIn) Favourites.I.load();
+  }
+
+  Future<Profile?> refresh() async {
+    final j = await Api.get('/mobile/auth/me/');
+    user = Profile.fromJson((j as Map<String, dynamic>)['user'] as Map<String, dynamic>);
+    notifyListeners();
+    return user;
+  }
+
+  Future<void> _adopt(dynamic j) async {
+    final map = j as Map<String, dynamic>;
+    Api.token = map['token'] as String?;
+    if (Api.token != null) await _store.write(key: 'auth_token', value: Api.token);
+    user = Profile.fromJson(map['user'] as Map<String, dynamic>);
+    notifyListeners();
+    // The sign-in's own answer lacks the company and address; /me has them.
+    try {
+      await refresh();
+    } catch (_) {}
+    Favourites.I.load();
+  }
+
+  Future<void> signIn(String email, String password) async =>
+      _adopt(await Api.post('/mobile/auth/login/', {'email': email.trim(), 'password': password}));
+
+  Future<void> register(String name, String email, String password) async =>
+      _adopt(await Api.post('/mobile/auth/register/', {'name': name.trim(), 'email': email.trim(), 'password': password}));
+
+  /// Null when the person closed Google's chooser.
+  Future<bool> signInWithGoogle() async {
+    try {
+      final account = await _google.signIn();
+      if (account == null) return false;
+      final idToken = (await account.authentication).idToken;
+      if (idToken == null) throw ApiException(0, 'Google did not answer. Try again.');
+      await _adopt(await Api.post('/mobile/auth/google/', {'idToken': idToken}));
+      return true;
+    } catch (e) {
+      await _google.signOut().catchError((_) => null);
+      if (e is ApiException) rethrow;
+      throw ApiException(0, 'Google sign-in did not finish. Try again.');
+    }
+  }
+
+  Future<void> signOut() async {
+    try {
+      await Api.post('/mobile/auth/logout/');
+    } catch (_) {}
+    await _google.signOut().catchError((_) => null);
+    await _forget();
+  }
+
+  Future<void> _forget() async {
+    Api.token = null;
+    user = null;
+    await _store.delete(key: 'auth_token');
+    Favourites.I.clear();
+    notifyListeners();
+  }
+
+  Future<void> savePhone(String e164) async {
+    await Api.post('/mobile/account/phone/', {'phone': e164});
+    await refresh();
+  }
+
+  /// The name, company and address (/api/mobile/account/profile/), any of them in one save.
+  Future<void> saveProfile(Map<String, dynamic> changes) async {
+    final j = await Api.patch('/mobile/account/profile/', changes) as Map<String, dynamic>;
+    user = Profile.fromJson(j['user'] as Map<String, dynamic>);
+    notifyListeners();
+  }
+
+  Future<void> setPassword(String newPassword, {String? current}) async {
+    await Api.post('/web/auth/set-password/', {'newPassword': newPassword, 'currentPassword': ?current});
+    await refresh();
+  }
+
+  // Password reset: the app's request (no Turnstile), then the website's own two steps.
+  Future<String> requestReset(String email) async {
+    final j = await Api.post('/mobile/auth/forgot-password/', {'email': email.trim()});
+    return (j is Map && j['message'] is String) ? j['message'] as String : 'If that email is registered, we have sent a code to it.';
+  }
+
+  Future<String> verifyReset(String email, String code) async {
+    final j = await Api.post('/web/auth/verify-reset-otp/', {'email': email.trim(), 'code': code.trim()}) as Map<String, dynamic>;
+    return j['resetToken'] as String;
+  }
+
+  Future<void> resetPassword(String email, String resetToken, String password) async =>
+      Api.post('/web/auth/reset-password/', {'email': email.trim(), 'resetToken': resetToken, 'newPassword': password});
+}
+
+/// The hearts on every product: the account's saved products (the website's own route, which takes the token).
+class Favourites extends ChangeNotifier {
+  Favourites._();
+  static final Favourites I = Favourites._();
+  final Set<int> ids = {};
+
+  bool has(int id) => ids.contains(id);
+
+  Future<void> load() async {
+    try {
+      final j = await Api.get('/web/account/favourites/', query: {'ids': '1'}) as Map<String, dynamic>;
+      ids
+        ..clear()
+        ..addAll(((j['ids'] as List?) ?? const []).map((e) => e is int ? e : int.tryParse('$e') ?? -1));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void clear() {
+    ids.clear();
+    notifyListeners();
+  }
+
+  /// Drawn at once, then from what the server holds.
+  Future<void> toggle(int id) async {
+    final was = has(id);
+    was ? ids.remove(id) : ids.add(id);
+    notifyListeners();
+    try {
+      final j = await Api.post('/web/account/favourites/', {'productId': id}) as Map<String, dynamic>;
+      final saved = j['saved'] == true;
+      saved ? ids.add(id) : ids.remove(id);
+    } catch (e) {
+      was ? ids.add(id) : ids.remove(id);
+      notifyListeners();
+      rethrow;
+    }
+    notifyListeners();
+  }
+}
+
+/// The category tree, fetched once and shared by Home's tabs, the Categories screen and the search.
+abstract final class Catalogue {
+  static Future<List<CategoryNode>>? _tree;
+
+  static Future<List<CategoryNode>> tree() => _tree ??= () async {
+        final j = await Api.get('/categories/') as Map<String, dynamic>;
+        final flat = ((j['data'] as List?) ?? const []).map((e) => CategoryNode.fromJson(e as Map<String, dynamic>)).toList();
+        return buildCategoryTree(flat);
+      }()
+        ..catchError((Object _) {
+          _tree = null;
+          return <CategoryNode>[];
+        });
+
+  static Future<List<Product>> products({String? categoryId, String? query, int page = 1, int limit = 40, List<int> exclude = const []}) async {
+    final q = <String, String>{'limit': '$limit', 'page': '$page'};
+    if (categoryId != null) q['categoryId'] = categoryId;
+    if (query != null && query.isNotEmpty) q['q'] = query;
+    if (exclude.isNotEmpty) q['excludeIds'] = exclude.join(',');
+    final j = await Api.get('/products/', query: q) as Map<String, dynamic>;
+    return ((j['data'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList();
+  }
+
+  static Future<Product> product(int id) async {
+    final j = await Api.get('/products/$id/') as Map<String, dynamic>;
+    return Product.fromJson(j['data'] as Map<String, dynamic>);
+  }
+
+  static List<Hint>? _hints;
+  static Future<List<Hint>> hints() async {
+    if (_hints != null) return _hints!;
+    try {
+      final j = await Api.get('/search/popular/') as Map<String, dynamic>;
+      _hints = ((j['popular'] as List?) ?? const []).map((e) => Hint.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return const [];
+    }
+    return _hints!;
+  }
+}
