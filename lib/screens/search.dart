@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
@@ -594,6 +595,67 @@ class _Found {
 
   /// ymin, xmin, ymax, xmax on a 0–1000 scale, as the website draws them.
   final List<double>? box;
+
+  double get area => box == null ? 0 : (box![2] - box![0]) * (box![3] - box![1]);
+}
+
+/// What the catalogue holds for one thing in the photo, as the website's photo results show it (View in
+/// ImageSearchButton.tsx): the words searched, the first products, the categories to go on to, how many.
+class _View {
+  const _View({required this.query, required this.products, required this.categories, required this.total, this.capped = false, this.loose = false});
+  final String query;
+  final List<Product> products;
+  final List<_Cat> categories;
+  final int total;
+  final bool capped, loose;
+
+  /// The website's `strong`: it names a category, or finds plenty with every word.
+  bool get strong => !loose && (categories.any((c) => c.best) || total >= 24);
+}
+
+/// The website's fetchView: the catalogue's search for the words, as its results page reads it, with the
+/// categories to go on to (the best match first; a category holding a hundredth of the largest share, or one
+/// product, is a coincidence, not a branch to offer).
+Future<_View> _fetchView(String query) async {
+  final j = await Api.get('/products/', query: {'q': query, 'limit': '24', 'page': '1', 'sortBy': 'relevance', 'getChips': 'true'}) as Map<String, dynamic>;
+  final facets = ((j['facets'] as List?) ?? const []).cast<Map>();
+  final most = facets.fold<int>(0, (m, f) => math.max(m, (f['count'] as num?)?.toInt() ?? 0));
+  final floor = math.max(2.0, 0.01 * most);
+  final search = j['search'] is Map ? j['search'] as Map : const {};
+  final seen = <String>{};
+  final cats = <_Cat>[];
+  for (final h in ((search['primary'] as List?) ?? const []).cast<Map>()) {
+    final path = h['path'];
+    final c = _Cat('${h['id']}', '${h['label'] ?? h['name']}'.trim(), parent: path is List && path.isNotEmpty ? '${path.last}' : null, total: (h['total'] as num?)?.toInt() ?? 0, best: true);
+    if (seen.add(c.id)) cats.add(c);
+  }
+  for (final f in facets) {
+    final n = (f['count'] as num?)?.toInt() ?? 0;
+    if (n < floor) continue;
+    final c = _Cat('${f['id']}', '${f['label'] ?? f['name']}'.trim(), parent: (f['parentName'] as String?)?.trim(), total: n);
+    if (seen.add(c.id)) cats.add(c);
+  }
+  final pagination = j['pagination'] is Map ? j['pagination'] as Map : const {};
+  final products = ((j['data'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList();
+  return _View(
+    query: query,
+    products: products,
+    categories: cats.take(6).toList(),
+    total: (pagination['total'] as num?)?.toInt() ?? products.length,
+    capped: pagination['totalCapped'] == true,
+    loose: search['loose'] == true,
+  );
+}
+
+/// The website's fetchItemView: a thing's full words ("cream leather office chair") and its plain name ("office
+/// chair"), the first worth showing; one of the two not answering leaves the other's.
+Future<_View> _fetchItemView(_Found item) async {
+  final ladder = {item.query, item.label}.map((s) => s.trim().toLowerCase()).where((s) => s.isNotEmpty).toList();
+  final settled = await Future.wait(ladder.map((q) => _fetchView(q).then<_View?>((v) => v, onError: (Object _) => null)));
+  final found = settled.whereType<_View>().toList();
+  if (found.isEmpty) throw ApiException(0, 'The catalogue did not answer just now.');
+  final firm = found.where((v) => !v.loose).toList()..sort((a, b) => b.total.compareTo(a.total));
+  return found.where((v) => v.strong).firstOrNull ?? firm.firstOrNull ?? found.first;
 }
 
 class PhotoResults extends StatefulWidget {
@@ -614,19 +676,27 @@ class _PhotoResultsState extends State<PhotoResults> {
   /// The photo's own shape, upright, so the found boxes sit where they were found.
   double _aspect = 4 / 3;
 
+  // Each thing's own search, read once (the photo's first thing comes in the answer itself) and the rest read
+  // ahead, so picking one shows its products and its own categories at once. They had all shared the first
+  // thing's categories: a laptop's "Computer & Office" kept for a smartphone found one data cable (the owner,
+  // 2026-10-16).
+  final _views = <int, Future<_View>>{};
+  _View? _view;
+  bool _viewLoading = false, _viewFailed = false;
+  int _viewSeq = 0;
+
   // One page to scroll, the photo at its top (a list inside a list had locked the way back up: the owner,
-  // 2026-10-16). The photo search's own matches first; then the catalogue's, page by page, for what it read.
+  // 2026-10-16); more of the picked thing's products as the end comes near.
   final _scroll = ScrollController();
   final _products = <Product>[];
-  int _page = 0, _seq = 0;
+  int _page = 1;
   bool _loading = false, _done = false;
-  String? _cat;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_answer != null && _scroll.position.extentAfter < 900) _next();
+      if (_view != null && _scroll.position.extentAfter < 900) _next();
     });
     _run();
   }
@@ -639,7 +709,6 @@ class _PhotoResultsState extends State<PhotoResults> {
   }
 
   String get _what => (_answer?['productType'] as String?) ?? (_answer?['query'] as String?) ?? 'this product';
-  String get _query => _found.isNotEmpty ? _found[_picked].query : ((_answer?['searchQuery'] as String?) ?? _what);
 
   Future<void> _run() async {
     setState(() {
@@ -667,12 +736,28 @@ class _PhotoResultsState extends State<PhotoResults> {
         final b = m['box'];
         return _Found('${m['label']}', '${m['query'] ?? m['label']}', b is List && b.length == 4 ? b.map((v) => (v as num).toDouble()).toList() : null);
       }).toList();
+      // The first thing's search is the answer's own.
+      final first = _View(
+        query: (j['searchQuery'] as String?) ?? (j['query'] as String?) ?? _what,
+        products: ((j['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList(),
+        categories: ((j['categories'] as List?) ?? const []).map(_Cat.from).take(6).toList(),
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        capped: j['capped'] == true,
+        loose: j['loose'] == true,
+      );
+      _views
+        ..clear()
+        ..[0] = Future.value(first);
+      for (var i = 1; i < items.length; i++) {
+        _views[i] = _fetchItemView(items[i]);
+        _views[i]!.ignore();
+      }
       setState(() {
         _answer = j;
         _found = items;
         _picked = 0;
       });
-      _restart();
+      _adopt(first);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -680,30 +765,52 @@ class _PhotoResultsState extends State<PhotoResults> {
     }
   }
 
-  /// The list over again for what is picked: the photo's own matches when it is the photo's first thing and no
-  /// category narrows it; then, or otherwise, the catalogue's for the words.
-  void _restart() {
-    _seq++;
-    _products.clear();
-    _page = 0;
-    _done = false;
-    _loading = false;
-    if (_picked == 0 && _cat == null) {
-      final own = ((_answer?['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null);
-      _products.addAll(own);
+  void _adopt(_View v) {
+    setState(() {
+      _view = v;
+      _viewLoading = false;
+      _viewFailed = false;
+      _products
+        ..clear()
+        ..addAll(v.products);
+      _page = 1;
+      _loading = false;
+      _done = v.products.length < 20 || v.total <= v.products.length;
+    });
+    if (_scroll.hasClients && _scroll.position.extentAfter < 900) _next();
+  }
+
+  Future<void> _pick(int i) async {
+    if (i == _picked && !_viewFailed) return;
+    final mine = ++_viewSeq;
+    setState(() {
+      _picked = i;
+      _viewLoading = true;
+      _viewFailed = false;
+    });
+    try {
+      final v = await (_views[i] ??= _fetchItemView(_found[i]));
+      if (mine == _viewSeq && mounted) _adopt(v);
+    } catch (_) {
+      _views.remove(i);
+      if (mine == _viewSeq && mounted) {
+        setState(() {
+          _viewLoading = false;
+          _viewFailed = true;
+        });
+      }
     }
-    setState(() {});
-    _next();
   }
 
   Future<void> _next() async {
-    if (_loading || _done) return;
-    final mine = _seq;
+    final v = _view;
+    if (v == null || _loading || _done || _viewLoading) return;
+    final mine = _viewSeq;
     setState(() => _loading = true);
     try {
       final page = _page + 1;
-      final got = await Catalogue.products(query: _query, categoryId: _cat, page: page);
-      if (mine != _seq || !mounted) return;
+      final got = await Catalogue.products(query: v.query, page: page, limit: 24);
+      if (mine != _viewSeq || !mounted) return;
       final seen = _products.map((p) => p.id).toSet();
       setState(() {
         _page = page;
@@ -711,9 +818,20 @@ class _PhotoResultsState extends State<PhotoResults> {
         if (got.isEmpty || page >= 10) _done = true;
       });
     } catch (_) {
-      if (mine == _seq && mounted) setState(() => _done = true);
+      if (mine == _viewSeq && mounted) setState(() => _done = true);
     } finally {
-      if (mine == _seq && mounted) setState(() => _loading = false);
+      if (mine == _viewSeq && mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// A category chip opens the category, as the website's do.
+  Future<void> _openCat(_Cat c) async {
+    final node = findNode(await Catalogue.tree(), c.id);
+    if (!mounted) return;
+    if (node != null) {
+      openCategory(context, node);
+    } else {
+      openSearch(context, c.name);
     }
   }
 
@@ -728,7 +846,7 @@ class _PhotoResultsState extends State<PhotoResults> {
               ? _waiting()
               : j['isProduct'] == false
                   ? EmptyState(icon: Icons.help_outline_rounded, title: 'We could not see a product', text: (j['message'] as String?) ?? 'Try a closer photo of the product on its own.', action: 'Try another photo', onAction: () => Navigator.pop(context))
-                  : _results(j),
+                  : _results(),
     );
   }
 
@@ -746,28 +864,20 @@ class _PhotoResultsState extends State<PhotoResults> {
         ]),
       );
 
-  Widget _results(Map<String, dynamic> j) {
-    final cats = ((j['categories'] as List?) ?? const []).map(_Cat.from).take(8).toList();
+  String _countLine(_View v) => v.loose
+      ? 'Close matches: nothing listed has every word'
+      : v.total > 0
+          ? '${v.capped ? '${_count.format(v.total)}+' : _count.format(v.total)} ${v.total == 1 ? 'product' : 'products'} like this'
+          : 'Nothing listed like this yet';
+
+  Widget _results() {
+    final v = _view;
     return CustomScrollView(controller: _scroll, slivers: [
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LayoutBuilder(builder: (context, c) {
-              final w = c.maxWidth;
-              final aspect = _aspect.clamp(0.6, 1.8);
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: AspectRatio(
-                  aspectRatio: aspect,
-                  child: Stack(fit: StackFit.expand, children: [
-                    Image.memory(widget.bytes, fit: BoxFit.fill),
-                    for (var i = 0; i < _found.length; i++)
-                      if (_found[i].box != null) _boxFor(i, w, w / aspect),
-                  ]),
-                ),
-              );
-            }),
+            _stage(),
             const SizedBox(height: 12),
             Text.rich(TextSpan(text: 'We think this is ', style: const TextStyle(color: C.s600), children: [TextSpan(text: _what, style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 15)),
             if (_found.length > 1) ...[
@@ -775,103 +885,241 @@ class _PhotoResultsState extends State<PhotoResults> {
               const Text('Found in your photo — tap one to search for it', style: TextStyle(fontSize: 12.5, color: C.s500)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 6, children: [
-                for (var i = 0; i < _found.length; i++)
-                  _Chip(label: _found[i].label, on: i == _picked, onTap: () {
-                    if (_picked == i) return;
-                    _picked = i;
-                    _cat = null;
-                    _restart();
-                  }),
+                for (var i = 0; i < _found.length; i++) _Chip(label: _found[i].label, on: i == _picked, onTap: () => _pick(i)),
               ]),
             ],
-            if (cats.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 40,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  _Chip(label: 'All', on: _cat == null, onTap: () {
-                    if (_cat == null) return;
-                    _cat = null;
-                    _restart();
-                  }),
-                  for (final c in cats)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        avatar: c.best ? const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)) : null,
-                        label: Text(c.total > 0 ? '${c.name} · ${_count.format(c.total)}' : c.name),
-                        selected: _cat == c.id,
-                        onSelected: (_) {
-                          if (_cat == c.id) return;
-                          _cat = c.id;
-                          _restart();
-                        },
-                        showCheckmark: false,
-                        selectedColor: C.brandDark,
-                        backgroundColor: C.s100,
-                        side: BorderSide.none,
-                        shape: const StadiumBorder(),
-                        labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _cat == c.id ? Colors.white : C.s700),
-                      ),
-                    ),
-                ]),
-              ),
+            if (v != null && !_viewFailed) ...[
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: Text(_countLine(v), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.s800))),
+                if (_viewLoading) ...[
+                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: C.brandDark)),
+                  const SizedBox(width: 6),
+                  const Text('Searching…', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.brandDark)),
+                ],
+              ]),
+              if (v.categories.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final c in v.categories) _CatChip(cat: c, onTap: () => _openCat(c))]),
+              ],
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
           ]),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
-          delegate: SliverChildBuilderDelegate((context, i) {
-            if (i >= _products.length) return const CardSkeleton();
-            final p = _products[i];
-            return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
-          }, childCount: _products.isEmpty && !_done ? 6 : _products.length),
+      if (_viewFailed)
+        SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 22),
+            decoration: BoxDecoration(color: C.s50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.s200)),
+            child: Column(children: [
+              const Text('These products didn’t load', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: C.s800)),
+              const SizedBox(height: 4),
+              const Text('The catalogue didn’t answer just now. Your photo is still here.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.s600)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: () => _pick(_picked), icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Try again')),
+            ]),
+          ),
+        )
+      else ...[
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          sliver: SliverOpacity(
+            opacity: _viewLoading ? 0.45 : 1,
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
+              delegate: SliverChildBuilderDelegate((context, i) {
+                if (i >= _products.length) return const CardSkeleton();
+                final p = _products[i];
+                return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+              }, childCount: v == null ? 6 : _products.length),
+            ),
+          ),
         ),
-      ),
-      SliverToBoxAdapter(
-        child: _done && _products.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(children: [
-                  const Text('No close matches in the catalogue', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s800)),
-                  const SizedBox(height: 10),
-                  PrimaryButton(label: 'Ask us to source it', onPressed: () => showQuote(context, lookingFor: _what)),
-                ]),
-              )
-            : _loading && _products.isNotEmpty
-                ? const LoadingRow()
-                : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom),
-      ),
+        SliverToBoxAdapter(
+          child: v != null && !_viewLoading && _products.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(children: [
+                    const Text('No close matches in the catalogue', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s800)),
+                    const SizedBox(height: 10),
+                    PrimaryButton(label: 'Ask us to source it', onPressed: () => showQuote(context, lookingFor: _found.isEmpty ? _what : _found[_picked].label)),
+                  ]),
+                )
+              : _loading && _products.isNotEmpty
+                  ? const LoadingRow()
+                  : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom),
+        ),
+      ],
     ]);
   }
 
-  Widget _boxFor(int i, double w, double h) {
-    final b = _found[i].box!;
-    final on = i == _picked;
-    return Positioned(
-      left: b[1] / 1000 * w,
-      top: b[0] / 1000 * h,
-      width: (b[3] - b[1]) / 1000 * w,
-      height: (b[2] - b[0]) / 1000 * h,
-      child: GestureDetector(
-        onTap: () {
-          if (_picked == i) return;
-          _picked = i;
-          _cat = null;
-          _restart();
-        },
-        child: Container(
-          decoration: BoxDecoration(border: Border.all(color: on ? C.brand : Colors.white.withValues(alpha: 0.75), width: on ? 3 : 1.5), borderRadius: BorderRadius.circular(10)),
-          alignment: Alignment.topLeft,
-          child: Container(
-            margin: const EdgeInsets.all(4),
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(color: on ? C.brand : Colors.black54, borderRadius: BorderRadius.circular(99)),
-            child: Text(_found[i].label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+  /// The photo, as the website's stage: no taller than a little over a third of the screen, so its products show
+  /// under it; each thing found outlined where it is, the one searched lit and the rest dimmed, every label on one
+  /// line where no other is (_placeTags). Bigger boxes sit under smaller ones, so a press lands on the smallest.
+  Widget _stage() {
+    return LayoutBuilder(builder: (context, c) {
+      final maxH = MediaQuery.sizeOf(context).height * 0.42;
+      var w = c.maxWidth, h = c.maxWidth / _aspect;
+      if (h > maxH) {
+        h = maxH;
+        w = h * _aspect;
+      }
+      final boxed = [for (var i = 0; i < _found.length; i++) if (_found[i].box != null) i];
+      final lit = _found.isEmpty ? null : _found[_picked].box;
+      final spots = _placeTags(w, h);
+      final order = [...boxed]..sort((a, b) => _found[b].area.compareTo(_found[a].area));
+      Rect rectOf(List<double> b) => Rect.fromLTRB(b[1] / 1000 * w, b[0] / 1000 * h, b[3] / 1000 * w, b[2] / 1000 * h);
+      return Center(
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(children: [
+              Positioned.fill(child: Image.memory(widget.bytes, fit: BoxFit.fill)),
+              if (lit != null && boxed.length > 1) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _Dim(rectOf(lit))))),
+              for (final i in order)
+                Positioned.fromRect(
+                  rect: rectOf(_found[i].box!),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _pick(i),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: i == _picked ? C.brand : Colors.white.withValues(alpha: 0.8), width: i == _picked ? 3 : 1.5),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+              for (final i in boxed)
+                if (spots[i] != null)
+                  Positioned(
+                    left: spots[i]!.dx,
+                    top: spots[i]!.dy,
+                    child: GestureDetector(
+                      onTap: () => _pick(i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: i == _picked ? C.brand : Colors.black.withValues(alpha: 0.62), borderRadius: BorderRadius.circular(99)),
+                        child: Text(_found[i].label, maxLines: 1, softWrap: false, style: _tagStyle),
+                      ),
+                    ),
+                  ),
+            ]),
+          ),
+        ),
+      );
+    });
+  }
+
+  static const _tagStyle = TextStyle(color: Colors.white, fontSize: 11, height: 1.3, fontWeight: FontWeight.w700);
+
+  /// Each label's spot on the stage (placePhotoTags), measured at the reader's text size.
+  List<Offset?> _placeTags(double W, double H) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final sizes = [
+      for (final f in _found)
+        () {
+          final tp = TextPainter(text: TextSpan(text: f.label, style: _tagStyle), textDirection: TextDirection.ltr, maxLines: 1, textScaler: scaler)..layout();
+          return Size(tp.width + 14, tp.height + 4);
+        }(),
+    ];
+    return placePhotoTags(sizes, [for (final f in _found) f.box], W, H, _picked);
+  }
+}
+
+/// The website's placeTags (ImageSearchButton.tsx): each label at the first of six spots by its box (inside its top
+/// corner, over it, inside its foot, under it, then the right-hand corners) that no label placed before it
+/// overlaps; the smallest box placed first, so the tightest gets its own corner and labels stay put as the choice
+/// moves. Short of room for every label apart, the chosen one's goes first and any that would cover another is left
+/// off (null): its thing is still boxed, and in the chips. Boxes are ymin, xmin, ymax, xmax on 0-1000.
+List<Offset?> placePhotoTags(List<Size> sizes, List<List<double>?> boxes, double W, double H, int active) {
+  double area(List<double>? b) => b == null ? 0 : (b[2] - b[0]) * (b[3] - b[1]);
+  (List<Offset?>, int) run(List<int> order, bool strict) {
+    final spots = List<Offset?>.filled(boxes.length, null);
+    final placed = <Rect>[];
+    var clashes = 0;
+    for (final i in order) {
+      final b = boxes[i];
+      if (b == null) continue;
+      final w = sizes[i].width, h = sizes[i].height;
+      final top = b[0] / 1000 * H, left = b[1] / 1000 * W, bottom = b[2] / 1000 * H, right = b[3] / 1000 * W;
+      Offset fit(double x, double y) => Offset(x.clamp(4, math.max(4, W - w - 4)).toDouble(), y.clamp(4, math.max(4, H - h - 4)).toDouble());
+      final tries = [fit(left + 6, top + 6), fit(left, top - h - 5), fit(left + 6, bottom - h - 6), fit(left, bottom + 5), fit(right - w - 6, top + 6), fit(right - w - 6, bottom - h - 6)];
+      double clash(Offset c) => placed.fold(0.0, (sum, r) {
+            final ox = math.max(0.0, math.min(c.dx + w + 3, r.right) - math.max(c.dx - 3, r.left));
+            final oy = math.max(0.0, math.min(c.dy + h + 3, r.bottom) - math.max(c.dy - 3, r.top));
+            return sum + ox * oy;
+          });
+      var best = tries.first;
+      var least = double.infinity;
+      for (final c in tries) {
+        final o = clash(c);
+        if (o < least) {
+          best = c;
+          least = o;
+        }
+        if (o == 0) break;
+      }
+      if (least > 0) {
+        clashes++;
+        if (strict && i != active) continue;
+      }
+      placed.add(Rect.fromLTWH(best.dx, best.dy, w, h));
+      spots[i] = best;
+    }
+    return (spots, clashes);
+  }
+
+  final bySize = [for (var i = 0; i < boxes.length; i++) i]..sort((a, b) => area(boxes[a]).compareTo(area(boxes[b])));
+  final steady = run(bySize, false);
+  if (steady.$2 == 0) return steady.$1;
+  return run([active, ...bySize.where((i) => i != active)], true).$1;
+}
+
+/// The photo dimmed but for the thing searched.
+class _Dim extends CustomPainter {
+  _Dim(this.lit);
+  final Rect lit;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(RRect.fromRectAndRadius(lit, const Radius.circular(10)));
+    canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: 0.32));
+  }
+
+  @override
+  bool shouldRepaint(_Dim old) => old.lit != lit;
+}
+
+/// A category to go on to, as the website's: the best match marked so, its name and how many it holds.
+class _CatChip extends StatelessWidget {
+  const _CatChip({required this.cat, required this.onTap});
+  final _Cat cat;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final best = cat.best;
+    return Material(
+      color: best ? C.brand.withValues(alpha: 0.08) : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: best ? C.brand.withValues(alpha: 0.5) : C.s200)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text.rich(
+            TextSpan(children: [
+              if (best) const TextSpan(text: 'BEST MATCH  ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: C.brandDark)),
+              TextSpan(text: cat.name),
+              if (cat.total > 0) TextSpan(text: '  ${_count.format(cat.total)}', style: const TextStyle(fontWeight: FontWeight.w500, color: C.s400)),
+            ]),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: best ? C.brandDeep : C.s700),
           ),
         ),
       ),
