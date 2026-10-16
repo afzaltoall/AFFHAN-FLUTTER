@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../core/session.dart';
@@ -34,6 +32,12 @@ class _ShellState extends State<Shell> {
       await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => SignInScreen(reason: why), fullscreenDialog: true));
       return Session.I.signedIn;
     };
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheImage(const AssetImage('assets/images/emblem.webp'), context);
   }
 
   @override
@@ -99,7 +103,7 @@ class _Tabs extends StatelessWidget {
                   // Every icon in a box of one height, so the names stay on one line whatever is drawn above them.
                   SizedBox(
                     height: 30,
-                    child: Center(child: i == 0 ? _HomeIcon(on: index == 0) : TabIcons.draw(items[i].$2(i == index), i == index ? C.brandDark : C.s500)),
+                    child: Center(child: i == 0 && index == 0 ? const _HomeBadge() : TabIcons.draw(items[i].$2(i == index), i == index ? C.brandDark : C.s500)),
                   ),
                   const SizedBox(height: 2),
                   Text(items[i].$1, style: TextStyle(fontSize: 11, fontWeight: i == index ? FontWeight.w700 : FontWeight.w500, color: i == index ? C.brandDark : C.s500)),
@@ -112,41 +116,11 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-/// Home's tab as Alibaba's (the owner, 2026-10-16): the house anywhere else, and on Home our own badge, the 3D
-/// emblem in a ring of the brand's blues. The house turns over like a card to show it, and back on leaving.
-class _HomeIcon extends StatelessWidget {
-  const _HomeIcon({required this.on});
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 440),
-      // Each face turns through its own half: the one leaving to edge-on, then the one arriving from the other edge,
-      // so the turn reads as one card's.
-      transitionBuilder: (child, a) => AnimatedBuilder(
-        animation: a,
-        child: child,
-        builder: (context, child) {
-          final t = Curves.easeInOutCubic.transform(const Interval(0.5, 1).transform(a.value));
-          final leaving = a.status == AnimationStatus.reverse;
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0025)
-              ..rotateY((leaving ? 1 : -1) * (1 - t) * math.pi / 2),
-            child: child,
-          );
-        },
-      ),
-      layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-      child: on ? const _HomeBadge(key: ValueKey('badge')) : KeyedSubtree(key: const ValueKey('house'), child: TabIcons.draw(TabIcons.home(false), C.s500)),
-    );
-  }
-}
-
+/// Home's tab on Home, as Alibaba's turns into its logo (the owner, 2026-10-16): our 3D emblem on white in a ring of
+/// the brand's blues; the house anywhere else. It changes on the tap itself, with no transition (the owner: a turning
+/// card read as slow motion).
 class _HomeBadge extends StatelessWidget {
-  const _HomeBadge({super.key});
+  const _HomeBadge();
   @override
   Widget build(BuildContext context) => Container(
         width: 30,
