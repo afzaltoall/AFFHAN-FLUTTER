@@ -586,8 +586,12 @@ class _Kind extends StatelessWidget {
 /// holds, then its products two across, more of them arriving as the end comes near, and at the end, the offer
 /// to source what is not listed.
 class CategoryPage extends StatefulWidget {
-  const CategoryPage({super.key, required this.node});
+  const CategoryPage({super.key, required this.node, this.lead = const []});
   final CategoryNode node;
+
+  /// A Top Ranking card's ranked products, when this is its View all: first, with their medals, so the page goes on
+  /// from the card (the owner, 2026-10-16: both tabs' View all opened on the same sunglasses).
+  final List<(Product, int)> lead;
   @override
   State<CategoryPage> createState() => _CategoryPageState();
 }
@@ -595,36 +599,59 @@ class CategoryPage extends StatefulWidget {
 class _CategoryPageState extends State<CategoryPage> {
   final _scroll = ScrollController();
   final _products = <Product>[];
+  late final _ranks = {for (final (p, r) in widget.lead) p.id: r};
   int _page = 0;
   bool _loading = false, _done = false;
+
+  /// The category's name as its search reads it ("Solid T-Shirts").
+  String? _label;
+
+  /// First the products its name says (the search, kept to the category), as Top Ranking and Home's inspirations
+  /// find theirs: newest first, a category can open on anything filed there (Home Office Storage's 151,937 open on
+  /// sunglasses and wall stickers). Once those run out, the rest of the category, newest first, none twice.
+  bool _named = true;
 
   @override
   void initState() {
     super.initState();
+    _products.addAll(widget.lead.map((e) => e.$1));
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
-    _next();
+    Catalogue.tree().then((t) {
+      _label = categoryLabel(widget.node.name, indexTree(t)[widget.node.parentId]?.name);
+    }).whenComplete(() {
+      if (mounted) _next();
+    });
   }
 
   Future<void> _next() async {
     if (_loading || _done) return;
     setState(() => _loading = true);
+    var more = false;
     try {
       final page = _page + 1;
-      final got = await Catalogue.products(categoryId: widget.node.id, page: page);
+      final got = await Catalogue.products(categoryId: widget.node.id, query: _named ? (_label ?? widget.node.name) : null, page: page);
       if (!mounted) return;
       final seen = _products.map((p) => p.id).toSet();
       setState(() {
-        _page = page;
         _products.addAll(got.where((p) => seen.add(p.id)));
-        if (got.isEmpty || page >= 25) _done = true;
+        if (_named && (got.length < 30 || page >= 25)) {
+          _named = false;
+          _page = 0;
+          more = true;
+        } else {
+          _page = page;
+          if (got.isEmpty || page >= 25) _done = true;
+        }
       });
     } catch (_) {
       if (mounted) setState(() => _done = true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    // The name's matches ran out with the page still short: the rest straight after.
+    if (more && mounted && (!_scroll.hasClients || _scroll.position.extentAfter < 900)) _next();
   }
 
   @override
@@ -666,7 +693,9 @@ class _CategoryPageState extends State<CategoryPage> {
               (context, i) {
                 if (i >= _products.length) return const CardSkeleton();
                 final p = _products[i];
-                return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+                final card = PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+                final rank = _ranks[p.id];
+                return rank == null ? card : Stack(children: [card, Positioned(left: 0, top: 0, child: RankMedal(rank: rank, radius: 8))]);
               },
               childCount: _products.isEmpty && !_done ? 6 : _products.length,
             ),

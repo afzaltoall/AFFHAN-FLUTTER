@@ -230,8 +230,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return false;
   }
 
-  /// The inspirations: the categories the account has looked at first (those in the family picked), then the
-  /// family's kinds, or every family's in turn.
+  /// The inspirations, the biggest first (the owner, 2026-10-16: a six-product category the account had looked at
+  /// led them): the family's kinds, or every family's, the account's own categories among them by their size.
   List<CategoryNode> _sectionsFor() {
     final fam = _picked == null ? null : _families.where((f) => f.id == _picked).firstOrNull;
     final out = <CategoryNode>[];
@@ -244,6 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (fam == null || _under(n, fam.id)) add(n);
     }
     _inTurn(fam == null ? _families : [fam]).forEach(add);
+    out.sort((a, b) => b.recursiveProductCount.compareTo(a.recursiveProductCount));
     return out.take(60).toList();
   }
 
@@ -900,5 +901,6 @@ class _Mini extends StatelessWidget {
 void openSearch(BuildContext context, [String initial = '']) =>
     Navigator.push(context, PageRouteBuilder(pageBuilder: (_, _, _) => SearchScreen(initial: initial), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child)));
 
-/// A category's own page, from anywhere (categories.dart).
-void openCategory(BuildContext context, CategoryNode node) => Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryPage(node: node)));
+/// A category's own page, from anywhere (categories.dart); `lead`: a Top Ranking card's ranked products, first.
+void openCategory(BuildContext context, CategoryNode node, {List<(Product, int)> lead = const []}) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryPage(node: node, lead: lead)));
