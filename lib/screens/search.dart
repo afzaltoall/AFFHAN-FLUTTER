@@ -614,17 +614,32 @@ class _PhotoResultsState extends State<PhotoResults> {
   /// The photo's own shape, upright, so the found boxes sit where they were found.
   double _aspect = 4 / 3;
 
+  // One page to scroll, the photo at its top (a list inside a list had locked the way back up: the owner,
+  // 2026-10-16). The photo search's own matches first; then the catalogue's, page by page, for what it read.
+  final _scroll = ScrollController();
+  final _products = <Product>[];
+  int _page = 0, _seq = 0;
+  bool _loading = false, _done = false;
+  String? _cat;
+
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_answer != null && _scroll.position.extentAfter < 900) _next();
+    });
     _run();
   }
 
   @override
   void dispose() {
     _slowTimer?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
+
+  String get _what => (_answer?['productType'] as String?) ?? (_answer?['query'] as String?) ?? 'this product';
+  String get _query => _found.isNotEmpty ? _found[_picked].query : ((_answer?['searchQuery'] as String?) ?? _what);
 
   Future<void> _run() async {
     setState(() {
@@ -657,10 +672,48 @@ class _PhotoResultsState extends State<PhotoResults> {
         _found = items;
         _picked = 0;
       });
+      _restart();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
       _slowTimer?.cancel();
+    }
+  }
+
+  /// The list over again for what is picked: the photo's own matches when it is the photo's first thing and no
+  /// category narrows it; then, or otherwise, the catalogue's for the words.
+  void _restart() {
+    _seq++;
+    _products.clear();
+    _page = 0;
+    _done = false;
+    _loading = false;
+    if (_picked == 0 && _cat == null) {
+      final own = ((_answer?['products'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null);
+      _products.addAll(own);
+    }
+    setState(() {});
+    _next();
+  }
+
+  Future<void> _next() async {
+    if (_loading || _done) return;
+    final mine = _seq;
+    setState(() => _loading = true);
+    try {
+      final page = _page + 1;
+      final got = await Catalogue.products(query: _query, categoryId: _cat, page: page);
+      if (mine != _seq || !mounted) return;
+      final seen = _products.map((p) => p.id).toSet();
+      setState(() {
+        _page = page;
+        _products.addAll(got.where((p) => seen.add(p.id)));
+        if (got.isEmpty || page >= 10) _done = true;
+      });
+    } catch (_) {
+      if (mine == _seq && mounted) setState(() => _done = true);
+    } finally {
+      if (mine == _seq && mounted) setState(() => _loading = false);
     }
   }
 
@@ -694,70 +747,106 @@ class _PhotoResultsState extends State<PhotoResults> {
       );
 
   Widget _results(Map<String, dynamic> j) {
-    final what = (j['productType'] as String?) ?? (j['query'] as String?) ?? 'this product';
-    final cats = ((j['categories'] as List?) ?? const []).map(_Cat.from).toList();
-    final query = _found.isNotEmpty ? _found[_picked].query : ((j['searchQuery'] as String?) ?? what);
-    return NestedScrollView(
-      headerSliverBuilder: (context, _) => [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              LayoutBuilder(builder: (context, c) {
-                final w = c.maxWidth;
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: AspectRatio(
-                    aspectRatio: _aspect.clamp(0.6, 1.8),
-                    child: Stack(fit: StackFit.expand, children: [
-                      Image.memory(widget.bytes, fit: BoxFit.fill),
-                      for (var i = 0; i < _found.length; i++)
-                        if (_found[i].box != null) _boxFor(i, w, w / _aspect.clamp(0.6, 1.8)),
-                    ]),
-                  ),
-                );
-              }),
-              const SizedBox(height: 12),
-              Text.rich(TextSpan(text: 'We think this is ', style: const TextStyle(color: C.s600), children: [TextSpan(text: what, style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 15)),
-              if (_found.length > 1) ...[
-                const SizedBox(height: 10),
-                const Text('Found in your photo — tap one to search for it', style: TextStyle(fontSize: 12.5, color: C.s500)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 6, children: [
-                  for (var i = 0; i < _found.length; i++) _Chip(label: _found[i].label, on: i == _picked, onTap: () => setState(() => _picked = i)),
-                ]),
-              ],
-              if (cats.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 36,
-                  child: ListView(scrollDirection: Axis.horizontal, children: [
-                    for (final c in cats.take(8))
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ActionChip(
-                          avatar: c.best ? const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)) : null,
-                          label: Text('${c.name} · ${_count.format(c.total)}'),
-                          onPressed: () async {
-                            final node = findNode(await Catalogue.tree(), c.id);
-                            if (node != null && context.mounted) openCategory(context, node);
-                          },
-                          backgroundColor: C.s100,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: C.s700),
-                        ),
-                      ),
+    final cats = ((j['categories'] as List?) ?? const []).map(_Cat.from).take(8).toList();
+    return CustomScrollView(controller: _scroll, slivers: [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LayoutBuilder(builder: (context, c) {
+              final w = c.maxWidth;
+              final aspect = _aspect.clamp(0.6, 1.8);
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: AspectRatio(
+                  aspectRatio: aspect,
+                  child: Stack(fit: StackFit.expand, children: [
+                    Image.memory(widget.bytes, fit: BoxFit.fill),
+                    for (var i = 0; i < _found.length; i++)
+                      if (_found[i].box != null) _boxFor(i, w, w / aspect),
                   ]),
                 ),
-              ],
-              const SizedBox(height: 4),
-            ]),
-          ),
+              );
+            }),
+            const SizedBox(height: 12),
+            Text.rich(TextSpan(text: 'We think this is ', style: const TextStyle(color: C.s600), children: [TextSpan(text: _what, style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 15)),
+            if (_found.length > 1) ...[
+              const SizedBox(height: 10),
+              const Text('Found in your photo — tap one to search for it', style: TextStyle(fontSize: 12.5, color: C.s500)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (var i = 0; i < _found.length; i++)
+                  _Chip(label: _found[i].label, on: i == _picked, onTap: () {
+                    if (_picked == i) return;
+                    _picked = i;
+                    _cat = null;
+                    _restart();
+                  }),
+              ]),
+            ],
+            if (cats.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 40,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  _Chip(label: 'All', on: _cat == null, onTap: () {
+                    if (_cat == null) return;
+                    _cat = null;
+                    _restart();
+                  }),
+                  for (final c in cats)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        avatar: c.best ? const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)) : null,
+                        label: Text(c.total > 0 ? '${c.name} · ${_count.format(c.total)}' : c.name),
+                        selected: _cat == c.id,
+                        onSelected: (_) {
+                          if (_cat == c.id) return;
+                          _cat = c.id;
+                          _restart();
+                        },
+                        showCheckmark: false,
+                        selectedColor: C.brandDark,
+                        backgroundColor: C.s100,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                        labelStyle: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _cat == c.id ? Colors.white : C.s700),
+                      ),
+                    ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 12),
+          ]),
         ),
-      ],
-      body: SearchResults(key: ValueKey(query), query: query),
-    );
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        sliver: SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
+          delegate: SliverChildBuilderDelegate((context, i) {
+            if (i >= _products.length) return const CardSkeleton();
+            final p = _products[i];
+            return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+          }, childCount: _products.isEmpty && !_done ? 6 : _products.length),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: _done && _products.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(children: [
+                  const Text('No close matches in the catalogue', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s800)),
+                  const SizedBox(height: 10),
+                  PrimaryButton(label: 'Ask us to source it', onPressed: () => showQuote(context, lookingFor: _what)),
+                ]),
+              )
+            : _loading && _products.isNotEmpty
+                ? const LoadingRow()
+                : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom),
+      ),
+    ]);
   }
 
   Widget _boxFor(int i, double w, double h) {
@@ -769,7 +858,12 @@ class _PhotoResultsState extends State<PhotoResults> {
       width: (b[3] - b[1]) / 1000 * w,
       height: (b[2] - b[0]) / 1000 * h,
       child: GestureDetector(
-        onTap: () => setState(() => _picked = i),
+        onTap: () {
+          if (_picked == i) return;
+          _picked = i;
+          _cat = null;
+          _restart();
+        },
         child: Container(
           decoration: BoxDecoration(border: Border.all(color: on ? C.brand : Colors.white.withValues(alpha: 0.75), width: on ? 3 : 1.5), borderRadius: BorderRadius.circular(10)),
           alignment: Alignment.topLeft,

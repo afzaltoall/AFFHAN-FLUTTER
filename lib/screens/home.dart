@@ -6,10 +6,12 @@ import '../core/api.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'categories.dart';
 import 'product.dart';
 import 'quote.dart';
+import 'rankings.dart';
 import 'search.dart';
 import 'shell.dart';
 
@@ -114,12 +116,11 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(children: [
         const _TopBar(),
         Expanded(
-          child: RefreshIndicator(
+          child: AffhanRefresh(
             onRefresh: _refresh,
-            color: C.brandDark,
             child: CustomScrollView(
               controller: widget.scroll,
-              physics: const AlwaysScrollableScrollPhysics(),
+              physics: AffhanRefresh.physics,
               slivers: [
                 SliverPersistentHeader(pinned: true, delegate: _FamiliesHeader(families: _families, picked: _picked, onPick: _pick)),
                 const SliverToBoxAdapter(child: _WaysIn()),
@@ -394,7 +395,7 @@ class _WaysIn extends StatelessWidget {
     final ways = [
       ('Source by category', 'source', () => Shell.go(1)),
       ('Request for Quotation', 'request', () => showQuote(context)),
-      ('Top Ranking', 'ranking', () => openWeb(context, '/rankings/')),
+      ('Top Ranking', 'ranking', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen()))),
       ('AFFHAN Shipping', 'shipping', () => openWeb(context, '/shipping/')),
     ];
     return SizedBox(

@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'quote.dart';
 
@@ -74,14 +75,15 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
                   ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your inquiries', text: _error!, action: 'Try again', onAction: _load)
                   : _rows == null
                       ? const Center(child: CircularProgressIndicator())
-                      : RefreshIndicator(
+                      : AffhanRefresh(
                           onRefresh: _load,
                           child: _rows!.isEmpty
-                              ? ListView(children: [
+                              ? ListView(physics: AffhanRefresh.physics, children: [
                                   SizedBox(height: MediaQuery.sizeOf(context).height * 0.15),
                                   EmptyState(icon: Icons.forum_outlined, title: 'No inquiries yet', text: 'Tap Inquire Now on any product, or tell us what you need and our team will source it.', action: 'Request a quotation', onAction: () => showQuote(context)),
                                 ])
                               : ListView.separated(
+                                  physics: AffhanRefresh.physics,
                                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                                   itemCount: _rows!.length,
                                   separatorBuilder: (_, _) => const SizedBox(height: 12),
