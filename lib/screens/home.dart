@@ -262,9 +262,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final i = Interests.I;
     final last = i.current ? i.viewed.where((p) => p.imageUrl != null).firstOrNull : null;
     final mine = i.current ? i.categories.where((n) => n.displayThumbnail != null).toList() : const <CategoryNode>[];
+    // The account's own first, then the catalogue's biggest kinds, so the row never ends after one or two (the owner,
+    // 2026-10-16: a new account's row stopped at Pet Shower Products).
+    final seen = <String>{};
+    final cats = [...mine, ..._suggested].where((n) => seen.add(n.id)).take(8);
     return [
       if (last != null) _TileItem('Browsing history', last.imageUrl, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())), history: true),
-      for (final n in (mine.isNotEmpty ? mine : _suggested).take(8)) _TileItem(categoryLabel(n.name, _index[n.parentId]?.name), n.displayThumbnail, () => openCategory(context, n)),
+      for (final n in cats) _TileItem(categoryLabel(n.name, _index[n.parentId]?.name), n.displayThumbnail, () => openCategory(context, n)),
     ];
   }
 
@@ -831,7 +835,7 @@ class _Inspiration extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () => openCategory(context, node),
+              onTap: () => openCategory(context, node, query: label),
               child: Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Row(children: [
@@ -901,6 +905,7 @@ class _Mini extends StatelessWidget {
 void openSearch(BuildContext context, [String initial = '']) =>
     Navigator.push(context, PageRouteBuilder(pageBuilder: (_, _, _) => SearchScreen(initial: initial), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child)));
 
-/// A category's own page, from anywhere (categories.dart); `lead`: a Top Ranking card's ranked products, first.
-void openCategory(BuildContext context, CategoryNode node, {List<(Product, int)> lead = const []}) =>
-    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryPage(node: node, lead: lead)));
+/// A category's own page, from anywhere (categories.dart). `lead`: a Top Ranking card's products, first; `query`: the
+/// words its products are read by, when already known (so a read started on the tap is the page's own).
+void openCategory(BuildContext context, CategoryNode node, {List<(Product, int)> lead = const [], String? query}) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryPage(node: node, lead: lead, query: query)));

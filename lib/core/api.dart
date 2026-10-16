@@ -27,6 +27,11 @@ abstract final class Api {
   /// accept it as they accept their own cookie.
   static String? token;
 
+  /// One client for the app's life, so its connections stay open from one call to the next. A new one per call (the
+  /// top-level http.get) paid the connection and its TLS handshake every time: on the phone's network the larger
+  /// part of a page's wait.
+  static final _client = http.Client();
+
   static Map<String, String> _headers({bool json = false}) => {
         'Accept': 'application/json',
         if (json) 'Content-Type': 'application/json',
@@ -37,23 +42,23 @@ abstract final class Api {
       Uri.parse('$kApiBase$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
 
   static Future<dynamic> get(String path, {Map<String, String>? query, Duration timeout = const Duration(seconds: 15)}) =>
-      _send(() => http.get(uri(path, query), headers: _headers()).timeout(timeout));
+      _send(() => _client.get(uri(path, query), headers: _headers()).timeout(timeout));
 
   static Future<dynamic> post(String path, [Object? body]) =>
-      _send(() => http.post(uri(path), headers: _headers(json: true), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20)));
+      _send(() => _client.post(uri(path), headers: _headers(json: true), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20)));
 
   static Future<dynamic> patch(String path, Object body) =>
-      _send(() => http.patch(uri(path), headers: _headers(json: true), body: jsonEncode(body)).timeout(const Duration(seconds: 20)));
+      _send(() => _client.patch(uri(path), headers: _headers(json: true), body: jsonEncode(body)).timeout(const Duration(seconds: 20)));
 
   static Future<dynamic> delete(String path) =>
-      _send(() => http.delete(uri(path), headers: _headers()).timeout(const Duration(seconds: 20)));
+      _send(() => _client.delete(uri(path), headers: _headers()).timeout(const Duration(seconds: 20)));
 
   /// A photo for the photo search, as the website sends it: multipart, the field named image.
   static Future<dynamic> upload(String path, List<int> bytes, {String filename = 'photo.jpg'}) => _send(() async {
         final req = http.MultipartRequest('POST', uri(path))
           ..headers.addAll(_headers())
           ..files.add(http.MultipartFile.fromBytes('image', bytes, filename: filename, contentType: _jpeg));
-        final streamed = await req.send().timeout(const Duration(seconds: 45));
+        final streamed = await _client.send(req).timeout(const Duration(seconds: 45));
         return http.Response.fromStream(streamed);
       });
 

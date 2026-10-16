@@ -221,9 +221,12 @@ class RankCard extends StatelessWidget {
   final int place;
 
   Future<void> _openCategory(BuildContext context) async {
+    // The page's first read starts on the tap, while the page slides in (Catalogue keeps it for the page).
+    final words = categoryLabel(group.name, group.parent);
+    Catalogue.products(categoryId: group.id, query: words).ignore();
     final node = findNode(await Catalogue.tree(), group.id);
     // Its page starts from the card's own three, so each tab's View all goes on from its card.
-    if (node != null && context.mounted) openCategory(context, node, lead: group.products);
+    if (node != null && context.mounted) openCategory(context, node, lead: group.products, query: words);
   }
 
   @override
@@ -305,29 +308,6 @@ class _Ranked extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// The #1, #2, #3 medal in the corner of a ranked product's picture: gold, silver, bronze.
-class RankMedal extends StatelessWidget {
-  const RankMedal({super.key, required this.rank, this.radius = 12});
-  final int rank;
-  final double radius;
-  static const _colours = {
-    1: [Color(0xFFFBBF24), Color(0xFFF59E0B)],
-    2: [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
-    3: [Color(0xFFFDBA74), Color(0xFFEA580C)],
-  };
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 26,
-        height: 26,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: _colours[rank] ?? const [C.s400, C.s500]),
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(radius), bottomRight: const Radius.circular(10)),
-        ),
-        child: Text('$rank', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
-      );
 }
 
 class RankCardSkeleton extends StatelessWidget {

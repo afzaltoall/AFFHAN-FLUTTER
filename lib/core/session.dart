@@ -106,6 +106,9 @@ class Session extends ChangeNotifier {
   /// Null when the person closed Google's chooser.
   Future<bool> signInWithGoogle() async {
     try {
+      // Google's chooser every time: the plugin otherwise goes straight back to the account it last used, so Add
+      // account could only add that one again (the owner, 2026-10-16). It signs no one out of AFFHAN.
+      await _google.signOut().catchError((_) => null);
       final account = await _google.signIn();
       if (account == null) return false;
       final idToken = (await account.authentication).idToken;
@@ -235,13 +238,29 @@ abstract final class Catalogue {
           return <CategoryNode>[];
         });
 
-  static Future<List<Product>> products({String? categoryId, String? query, int page = 1, int limit = 40, List<int> exclude = const []}) async {
+  // A category's or a search's reads kept for a minute, as the website's edge keeps them: a page opened again, or read
+  // ahead on a tap, is there at once. The home feed is a fresh draw every time and is never kept.
+  static final _kept = <String, (DateTime, Future<List<Product>>)>{};
+
+  static Future<List<Product>> products({String? categoryId, String? query, int page = 1, int limit = 40, List<int> exclude = const []}) {
     final q = <String, String>{'limit': '$limit', 'page': '$page'};
     if (categoryId != null) q['categoryId'] = categoryId;
     if (query != null && query.isNotEmpty) q['q'] = query;
     if (exclude.isNotEmpty) q['excludeIds'] = exclude.join(',');
-    final j = await Api.get('/products/', query: q) as Map<String, dynamic>;
-    return ((j['data'] as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList();
+    final keep = categoryId != null || q.containsKey('q');
+    final key = Uri(queryParameters: q).query;
+    final had = keep ? _kept[key] : null;
+    if (had != null && DateTime.now().difference(had.$1) < const Duration(minutes: 1)) return had.$2;
+    final read = Api.get('/products/', query: q).then((j) => ((((j as Map<String, dynamic>)['data']) as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList());
+    if (keep) {
+      _kept[key] = (DateTime.now(), read);
+      read.catchError((Object _) {
+        _kept.remove(key);
+        return const <Product>[];
+      });
+      if (_kept.length > 120) _kept.remove(_kept.keys.first);
+    }
+    return read;
   }
 
   static Future<Product> product(int id) async {

@@ -586,12 +586,16 @@ class _Kind extends StatelessWidget {
 /// holds, then its products two across, more of them arriving as the end comes near, and at the end, the offer
 /// to source what is not listed.
 class CategoryPage extends StatefulWidget {
-  const CategoryPage({super.key, required this.node, this.lead = const []});
+  const CategoryPage({super.key, required this.node, this.lead = const [], this.query});
   final CategoryNode node;
 
-  /// A Top Ranking card's ranked products, when this is its View all: first, with their medals, so the page goes on
-  /// from the card (the owner, 2026-10-16: both tabs' View all opened on the same sunglasses).
+  /// A Top Ranking card's products, when this is its View all: first, so the page goes on from the card (the owner,
+  /// 2026-10-16: both tabs' View all opened on the same sunglasses). No numbers on them here: the owner, the same day,
+  /// "after opening still showing the 1 2 3".
   final List<(Product, int)> lead;
+
+  /// The words its products are read by, when the opener knows them (and may have started the read).
+  final String? query;
   @override
   State<CategoryPage> createState() => _CategoryPageState();
 }
@@ -599,12 +603,14 @@ class CategoryPage extends StatefulWidget {
 class _CategoryPageState extends State<CategoryPage> {
   final _scroll = ScrollController();
   final _products = <Product>[];
-  late final _ranks = {for (final (p, r) in widget.lead) p.id: r};
   int _page = 0;
   bool _loading = false, _done = false;
 
   /// The category's name as its search reads it ("Solid T-Shirts").
   String? _label;
+
+  /// Its first read is not in yet.
+  bool get _firstRead => !_done && _named && _page == 0;
 
   /// First the products its name says (the search, kept to the category), as Top Ranking and Home's inspirations
   /// find theirs: newest first, a category can open on anything filed there (Home Office Storage's 151,937 open on
@@ -618,11 +624,16 @@ class _CategoryPageState extends State<CategoryPage> {
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
-    Catalogue.tree().then((t) {
-      _label = categoryLabel(widget.node.name, indexTree(t)[widget.node.parentId]?.name);
-    }).whenComplete(() {
-      if (mounted) _next();
-    });
+    if (widget.query != null) {
+      _label = widget.query;
+      _next();
+    } else {
+      Catalogue.tree().then((t) {
+        _label = categoryLabel(widget.node.name, indexTree(t)[widget.node.parentId]?.name);
+      }).whenComplete(() {
+        if (mounted) _next();
+      });
+    }
   }
 
   Future<void> _next() async {
@@ -693,16 +704,15 @@ class _CategoryPageState extends State<CategoryPage> {
               (context, i) {
                 if (i >= _products.length) return const CardSkeleton();
                 final p = _products[i];
-                final card = PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
-                final rank = _ranks[p.id];
-                return rank == null ? card : Stack(children: [card, Positioned(left: 0, top: 0, child: RankMedal(rank: rank, radius: 8))]);
+                return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
               },
-              childCount: _products.isEmpty && !_done ? 6 : _products.length,
+              // Until the first read is in, cards held in place after any the opener gave, never a lone spinner.
+              childCount: _products.length + (_firstRead ? 6 : 0),
             ),
           ),
         ),
         SliverToBoxAdapter(
-          child: _loading && _products.isNotEmpty
+          child: _loading && !_firstRead && _products.isNotEmpty
               ? const LoadingRow()
               : _done
                   ? Container(

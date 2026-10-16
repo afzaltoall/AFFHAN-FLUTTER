@@ -26,19 +26,20 @@ const _moq = <(int, String)>[
 
 /// Inquire Now (the website's InquiryModal), or, with no product, a request for something not listed (the
 /// website's Request for Quotation): the same form, the same /api/inquiry, the same confirmation.
-Future<void> showQuote(BuildContext context, {Product? product, String? lookingFor}) => showModalBottomSheet(
+Future<void> showQuote(BuildContext context, {Product? product, String? lookingFor, String? message}) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _QuoteSheet(product: product, lookingFor: lookingFor),
+      builder: (_) => _QuoteSheet(product: product, lookingFor: lookingFor, message: message),
     );
 
 class _QuoteSheet extends StatefulWidget {
-  const _QuoteSheet({this.product, this.lookingFor});
+  const _QuoteSheet({this.product, this.lookingFor, this.message});
   final Product? product;
   final String? lookingFor;
+  final String? message;
   @override
   State<_QuoteSheet> createState() => _QuoteSheetState();
 }
@@ -61,6 +62,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   void initState() {
     super.initState();
     _what.text = widget.lookingFor ?? '';
+    _message.text = widget.message ?? '';
     _prefill();
   }
 
