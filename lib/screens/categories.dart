@@ -13,7 +13,16 @@ import 'search.dart';
 /// The rail's own entries, before the families.
 const _featured = '__featured';
 
-/// The Categories tab after Alibaba's (the owner's screenshots, 2026-10-16): its title; a rail down the left, For
+// Alibaba's Categories, measured on this phone from the owner's screenshots of it and of ours (2026-10-17; 720 px
+// for 411 points): every word in #222; headings 16.5 bold; names under the circles 11; the circles grey, no border.
+const _ink = Color(0xFF222222);
+const _circle = Color(0xFFF4F4F4);
+const _heading = TextStyle(fontSize: 16.5, height: 1.2, fontWeight: FontWeight.w700, color: _ink);
+const _subheading = TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w700, color: _ink);
+const _label = TextStyle(fontSize: 11, height: 1.2, color: _ink);
+
+/// The Categories tab after Alibaba's (the owner's screenshots, 2026-10-16; sizes measured from them on 2026-10-17): its
+/// title; a rail down the left, For
 /// you and Featured first, then every family the menu lists at its top, largest first. For you is our banner,
 /// Recommendations (Top Ranking first, its leaders marked), each category's No. 1, then products; Featured is themed
 /// groups of categories; a family is its groups as round pictures three across, "View all" in each.
@@ -74,8 +83,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Container(
-                      width: 108,
-                      color: C.s100,
+                      width: 103,
+                      color: _circle,
                       child: ListView(padding: EdgeInsets.zero, children: [
                         _RailItem(label: 'For you', on: _picked == null, onTap: () => _pick(null)),
                         _RailItem(label: 'Featured', on: _picked == _featured, onTap: () => _pick(_featured)),
@@ -104,7 +113,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 }
 
-/// Alibaba's head of its Categories: the title, the search and the photo search.
+/// Alibaba's head of its Categories, as measured: 46 high, the title centred in 18 bold, a hairline under it; our
+/// search and photo search at its right.
 class _CategoriesTop extends StatelessWidget {
   const _CategoriesTop();
   @override
@@ -112,20 +122,31 @@ class _CategoriesTop extends StatelessWidget {
     return Container(
       color: Colors.white,
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+      // Full width: in the screen's column a box is only as wide as what it holds, and the title alone made the icons
+      // sit on it and the hairline span it alone.
       child: Container(
-        height: 56,
-        padding: const EdgeInsets.only(left: 16, right: 4),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.s100))),
-        child: Row(children: [
-          const Expanded(child: Text('Categories', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.3))),
-          IconButton(onPressed: () => openSearch(context), tooltip: 'Search', icon: const Icon(Icons.search_rounded, size: 26, color: C.s800)),
-          IconButton(onPressed: () => openPhotoSearch(context), tooltip: 'Search by photo', icon: const Icon(Icons.photo_camera_outlined, size: 24, color: C.s800)),
+        height: 46,
+        width: double.infinity,
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE)))),
+        child: Stack(alignment: Alignment.center, children: [
+          const Text('Categories', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _ink)),
+          Positioned(
+            right: 4,
+            top: 0,
+            bottom: 0,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(visualDensity: VisualDensity.compact, onPressed: () => openSearch(context), tooltip: 'Search', icon: const Icon(Icons.search_rounded, size: 24, color: _ink)),
+              IconButton(visualDensity: VisualDensity.compact, onPressed: () => openPhotoSearch(context), tooltip: 'Search by photo', icon: const Icon(Icons.photo_camera_outlined, size: 22, color: _ink)),
+            ]),
+          ),
         ]),
       ),
     );
   }
 }
 
+/// A rail entry as Alibaba's, measured: 11 in #222, its lines 13 apart, 16 above and below (45 high on one line); the
+/// chosen one white and bold, a black bar down the whole of its left edge.
 class _RailItem extends StatelessWidget {
   const _RailItem({required this.label, required this.on, required this.onTap});
   final String label;
@@ -139,11 +160,10 @@ class _RailItem extends StatelessWidget {
         onTap: onTap,
         child: Stack(children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-            // The weight never changes, so a picked name keeps its exact line breaks; it is thickened instead.
-            child: Text(label, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w500, color: on ? C.s900 : C.s700, shadows: on ? const [Shadow(color: C.s900, offset: Offset(0.3, 0)), Shadow(color: C.s900, offset: Offset(-0.15, 0))] : null)),
+            padding: const EdgeInsets.fromLTRB(13, 16, 8, 16),
+            child: Text(label, style: TextStyle(fontSize: 11, height: 1.19, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: _ink)),
           ),
-          if (on) Positioned(left: 0, top: 10, bottom: 10, child: Container(width: 3, decoration: const BoxDecoration(color: C.brandDark, borderRadius: BorderRadius.horizontal(right: Radius.circular(99))))),
+          if (on) Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 2.5, color: Colors.black)),
         ]),
       ),
     );
@@ -218,16 +238,16 @@ class _RightPaneState extends State<_RightPane> {
           else if (node == null)
             ..._forYou()
           else ...[
-            Text(node.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
-            if (node.promotedCopy && node.promotedParentName != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('In ${node.promotedParentName}', style: const TextStyle(fontSize: 12, color: C.s500))),
-            const SizedBox(height: 12),
+            Text(node.name, style: _heading),
+            if (node.promotedCopy && node.promotedParentName != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('In ${node.promotedParentName}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF999999)))),
+            const SizedBox(height: 16),
             ..._groups(node),
           ],
           if (_products.isNotEmpty || !_done) ...[
             const SizedBox(height: 18),
             const Divider(height: 1, color: C.s100),
             const SizedBox(height: 16),
-            const Text('Get product inspiration', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
+            const Text('Get product inspiration', style: _heading),
             const SizedBox(height: 12),
           ],
         ]),
@@ -252,21 +272,21 @@ class _RightPaneState extends State<_RightPane> {
     ]);
   }
 
-  /// For you: our banner; Recommendations, Top Ranking first and its first three marked TOP (the best-stocked: we
-  /// have no sales figures, and none are claimed; six marked every circle of the first two rows); then each leading
-  /// category's No. 1.
+  /// For you: our banner; Recommendations, Top Ranking first and its first three marked with its trophy (the
+  /// best-stocked: we have no sales figures, and none are claimed; six marked every circle of the first two rows); then
+  /// each leading category's No. 1.
   List<Widget> _forYou() {
     final leaders = widget.leaders.map((g) => g.id).take(3).toSet();
     return [
       const _Banner(),
-      const SizedBox(height: 18),
-      const Text('Recommendations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
+      const Text('Recommendations', style: _heading),
+      const SizedBox(height: 20),
       _KindGrid(kinds: widget.popular, top: leaders, lead: const _RankingCell()),
       if (widget.leaders.isNotEmpty) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         Row(children: [
-          const Expanded(child: Text('No. 1 in each category', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900))),
+          const Expanded(child: Text('No. 1 in each category', style: _heading)),
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen())),
@@ -278,7 +298,7 @@ class _RightPaneState extends State<_RightPane> {
         ]),
         const SizedBox(height: 10),
         SizedBox(
-          height: 112 + 6 + MediaQuery.textScalerOf(context).scale(12) * 1.3 * 2 + 2 + MediaQuery.textScalerOf(context).scale(11) * 1.4 + 2,
+          height: 112 + 6 + MediaQuery.textScalerOf(context).scale(11.5) * 1.3 * 2 + 2 + MediaQuery.textScalerOf(context).scale(11) * 1.4 + 2,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: widget.leaders.length,
@@ -329,18 +349,18 @@ class _RightPaneState extends State<_RightPane> {
         InkWell(
           onTap: () => openCategory(context, g),
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(children: [
-              Expanded(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.s800))),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: C.s400),
+              Expanded(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _subheading)),
+              const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF999999)),
             ]),
           ),
         ),
         _KindGrid(kinds: g.children.where((k) => k.recursiveProductCount > 0).toList(), all: g),
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
       ],
       if (lone.isNotEmpty) ...[
-        if (withKinds.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('More in ${family.name}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.s800))),
+        if (withKinds.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('More in ${family.name}', style: _subheading)),
         _KindGrid(kinds: lone, all: family),
       ],
     ];
@@ -361,35 +381,38 @@ const _kThemes = <(String, String, List<String>)>[
   ('Jewelry & watches', 'Earrings, necklaces, rings and watches', ['Earrings', 'Necklace & Pendants', 'Rings', 'Bracelets & Bangles', "Men's Watches", "Women's Watches"]),
 ];
 
-/// For you's banner: AFFHAN's own offer (Alibaba puts its own there), and the way to it.
+/// For you's banner at Alibaba's size (79 high, measured): AFFHAN's own offer and two of its promises, the whole of
+/// it opening the quote form.
 class _Banner extends StatelessWidget {
   const _Banner();
   @override
   Widget build(BuildContext context) {
+    Widget line(String t) => Row(children: [
+          const Icon(Icons.check_circle_rounded, size: 12, color: Colors.white),
+          const SizedBox(width: 5),
+          Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25, color: Colors.white))),
+        ]);
     return Material(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => showQuote(context),
         child: Ink(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          height: 79,
+          padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
           decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brandDeep, C.brandDark, C.brand])),
           child: Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Source anything from China', style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w700, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text('Verified factories, checked by our team, shipped to your door', style: TextStyle(fontSize: 11.5, height: 1.35, color: Colors.white.withValues(alpha: 0.86))),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-                  child: const Text('Request a quote', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.brandDark)),
-                ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Source from China', maxLines: 1, style: TextStyle(fontSize: 17, height: 1.15, fontWeight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 6),
+                line('Verified factories'),
+                const SizedBox(height: 3),
+                line('Checked and shipped to you'),
               ]),
             ),
             const SizedBox(width: 8),
-            Image.asset('assets/ways-in/request.webp', width: 58, height: 58),
+            Image.asset('assets/ways-in/request.webp', width: 50, height: 50),
           ]),
         ),
       ),
@@ -448,7 +471,8 @@ class _ThemeBand extends StatelessWidget {
   }
 }
 
-/// Recommendations' first circle: Top Ranking, in its trophy gold.
+/// Recommendations' first circle, as Alibaba's Hot selling: ringed in the brand's colour, white inside, Top Ranking's
+/// trophy on the grey circle, its name as the others' are.
 class _RankingCell extends StatelessWidget {
   const _RankingCell();
   @override
@@ -460,13 +484,17 @@ class _RankingCell extends StatelessWidget {
         AspectRatio(
           aspectRatio: 1,
           child: Container(
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF4D6), Color(0xFFFDE68A)])),
-            padding: const EdgeInsets.all(14),
-            child: Image.asset('assets/ways-in/ranking.webp'),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.brand, width: 2.5)),
+            padding: const EdgeInsets.all(1.5),
+            child: Container(
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: _circle),
+              padding: const EdgeInsets.all(12),
+              child: Image.asset('assets/ways-in/ranking.webp'),
+            ),
           ),
         ),
         const SizedBox(height: 6),
-        const Text('Top Ranking', maxLines: 2, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.2, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+        const Text('Top Ranking', maxLines: 2, textAlign: TextAlign.center, style: _label),
       ]),
     );
   }
@@ -488,7 +516,7 @@ class _NumberOne extends StatelessWidget {
             width: 112,
             height: 112,
             child: Stack(fit: StackFit.expand, children: [
-              NetImg(p.imageUrl, width: 112, radius: 12),
+              NetImg(p.imageUrl, width: 112, radius: 8),
               Positioned(
                 left: 0,
                 top: 0,
@@ -498,7 +526,7 @@ class _NumberOne extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)]),
-                    borderRadius: BorderRadius.only(topLeft: Radius.circular(12), bottomRight: Radius.circular(10)),
+                    borderRadius: BorderRadius.only(topLeft: Radius.circular(8), bottomRight: Radius.circular(8)),
                   ),
                   child: const Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
@@ -506,9 +534,9 @@ class _NumberOne extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 6),
-          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: C.s800)),
+          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.3, color: _ink)),
           const SizedBox(height: 2),
-          Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.4, color: C.s500)),
+          Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.4, color: Color(0xFF999999))),
         ]),
       ),
     );
@@ -520,7 +548,7 @@ class _KindGrid extends StatelessWidget {
   final List<CategoryNode> kinds;
   final CategoryNode? all;
 
-  /// The categories leading Top Ranking, marked TOP.
+  /// The categories leading Top Ranking, marked with its trophy.
   final Set<String> top;
 
   /// A first cell of its own (For you's Top Ranking).
@@ -533,16 +561,23 @@ class _KindGrid extends StatelessWidget {
       for (final k in kinds) _Kind(label: k.name, image: k.displayThumbnail, top: top.contains(k.id), onTap: () => openCategory(context, k)),
       if (all != null) _Kind(label: 'View all', onTap: () => openCategory(context, all!), icon: Icons.grid_view_rounded),
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 14,
-      crossAxisSpacing: 8,
-      childAspectRatio: 0.72,
-      padding: EdgeInsets.zero,
-      children: cells,
-    );
+    // Alibaba's grid, measured: three across with 16 between (84-point circles on this phone), each row as tall as its
+    // longest name, 16 between rows.
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 16.0;
+      final w = (c.maxWidth - 2 * gap) / 3;
+      return Column(children: [
+        for (var i = 0; i < cells.length; i += 3) ...[
+          if (i > 0) const SizedBox(height: gap),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var j = 0; j < 3; j++) ...[
+              if (j > 0) const SizedBox(width: gap),
+              SizedBox(width: w, child: i + j < cells.length ? cells[i + j] : null),
+            ],
+          ]),
+        ],
+      ]);
+    });
   }
 }
 
@@ -564,30 +599,27 @@ class _Kind extends StatelessWidget {
           child: Stack(clipBehavior: Clip.none, children: [
             Positioned.fill(
               child: Container(
-                decoration: BoxDecoration(shape: BoxShape.circle, color: C.s100, border: Border.all(color: const Color(0xB3E2E8F0))),
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: _circle),
                 clipBehavior: Clip.antiAlias,
-                child: icon != null ? Icon(icon, size: 24, color: C.s500) : NetImg(image, width: 72),
+                child: icon != null ? Icon(icon, size: 24, color: const Color(0xFF666666)) : NetImg(image, width: 84),
               ),
             ),
-            // Alibaba's flame, as Top Ranking's gold: one of the categories leading it.
+            // Alibaba's flame badge, its size and place; ours Top Ranking's trophy: one of the categories leading it.
             if (top)
               Positioned(
                 right: -2,
-                top: -2,
+                top: 2,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFBBF24), Color(0xFFF59E0B)]),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: const Text('TOP', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.4, color: Colors.white)),
+                  width: 17,
+                  height: 17,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFE7C2)),
+                  child: const Icon(Icons.emoji_events_rounded, size: 11, color: Color(0xFFE8890C)),
                 ),
               ),
           ]),
         ),
         const SizedBox(height: 6),
-        Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.2, color: C.s700)),
+        Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _label),
       ]),
     );
   }
