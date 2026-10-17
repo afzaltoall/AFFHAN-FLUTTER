@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -36,22 +37,31 @@ class _AffhanRefreshState extends State<AffhanRefresh> with SingleTickerProvider
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final over = n.metrics.pixels < 0 ? -n.metrics.pixels : 0.0;
+    final over = n.metrics.pixels < n.metrics.minScrollExtent ? n.metrics.minScrollExtent - n.metrics.pixels : 0.0;
+    // The pull recorded first, and the refresh started only once this notification is done with: a page that jumps
+    // to its top as it reloads (Top Ranking) sends its own notifications from inside that call, and this handler,
+    // finishing after them, had put back the pull it read before the jump, leaving the mark stuck at the top (the
+    // owner, 2026-10-17).
+    if (over != _pull) setState(() => _pull = over);
+    var start = false;
     if (n is ScrollUpdateNotification) {
       if (n.dragDetails != null) {
         _armed = over >= _trigger;
       } else if (_armed && !_refreshing) {
-        _start();
+        start = true;
       }
     } else if (n is ScrollEndNotification && _armed && !_refreshing) {
-      _start();
+      start = true;
     }
-    if (over != _pull) setState(() => _pull = over);
+    if (start) {
+      _armed = false;
+      scheduleMicrotask(_start);
+    }
     return false;
   }
 
   Future<void> _start() async {
-    _armed = false;
+    if (!mounted || _refreshing) return;
     setState(() => _refreshing = true);
     _spin.repeat();
     try {

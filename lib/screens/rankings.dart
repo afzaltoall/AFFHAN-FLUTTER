@@ -463,8 +463,10 @@ class _Pick {
   final CategoryNode? node;
 }
 
-/// Alibaba's "Select category": the families down a rail, All categories first; on the right the one picked as tiles,
-/// "All" first, each opening the ranking of that part of the catalogue.
+/// Alibaba's "Select category": the families down a rail and, on the right, one list running through all of them, All
+/// categories first. Scrolling the list moves the rail to the family in view; a family tapped in the rail brings its
+/// section up (the owner, 2026-10-17: each family on its own had cut the list off). Every section's height is known
+/// before it is built, so the list builds only what is in view and can still go straight to any family.
 class _ScopeSheet extends StatefulWidget {
   const _ScopeSheet({required this.families, required this.current});
   final List<CategoryNode> families;
@@ -474,9 +476,55 @@ class _ScopeSheet extends StatefulWidget {
 }
 
 class _ScopeSheetState extends State<_ScopeSheet> {
-  late int _at = _start();
+  static const _pad = 14.0, _gap = 10.0, _run = 14.0;
+  final _right = ScrollController();
+  late final _railKeys = List.generate(widget.families.length + 1, (_) => GlobalKey());
+  int _at = 0;
+  bool _jumping = false, _placed = false;
 
-  int _start() {
+  /// Where each section starts in the list (0 is All categories, i is family i - 1).
+  List<double> _starts = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _right.addListener(_spy);
+  }
+
+  @override
+  void dispose() {
+    _right.dispose();
+    super.dispose();
+  }
+
+  /// The rail follows the section at the top of the list.
+  void _spy() {
+    if (_jumping || _starts.isEmpty || !_right.hasClients) return;
+    final y = _right.offset + 1;
+    var i = 0;
+    while (i + 1 < _starts.length && _starts[i + 1] <= y) {
+      i++;
+    }
+    if (i != _at) {
+      setState(() => _at = i);
+      _showInRail(i);
+    }
+  }
+
+  void _showInRail(int i) {
+    final c = _railKeys[i].currentContext;
+    if (c != null) Scrollable.ensureVisible(c, alignment: 0.4, duration: const Duration(milliseconds: 200));
+  }
+
+  Future<void> _go(int i) async {
+    if (_starts.isEmpty || !_right.hasClients) return;
+    setState(() => _at = i);
+    _jumping = true;
+    await _right.animateTo(math.min(_starts[i], _right.position.maxScrollExtent), duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    _jumping = false;
+  }
+
+  int _sectionOfCurrent() {
     final c = widget.current;
     if (c == null) return 0;
     final i = widget.families.indexWhere((f) => _holds(f, c.id));
@@ -485,12 +533,13 @@ class _ScopeSheetState extends State<_ScopeSheet> {
 
   bool _holds(CategoryNode n, String id) => n.id == id || n.children.any((k) => _holds(k, id));
 
+  List<CategoryNode> _kinds(CategoryNode f) => f.children.where((k) => k.recursiveProductCount > 0).toList();
+
   @override
   Widget build(BuildContext context) {
-    // All categories: its tile, then every family's section after it, as Alibaba's list runs on (a lone tile had
-    // left the pane empty); a family: its own section. Built as they scroll in.
-    final families = _at == 0 ? widget.families : [widget.families[_at - 1]];
-    final count = families.length + (_at == 0 ? 1 : 0);
+    final ts = MediaQuery.textScalerOf(context);
+    final titleH = ts.scale(16.5) * 1.2;
+    final labelH = ts.scale(12) * 1.25 * 2 + 1;
     return Column(children: [
       const SheetHandle(),
       Padding(
@@ -507,50 +556,63 @@ class _ScopeSheetState extends State<_ScopeSheet> {
           Container(
             width: 110,
             color: const Color(0xFFF5F5F5),
-            child: ListView(padding: EdgeInsets.zero, children: [
-              _railItem('All categories', 0),
-              for (var i = 0; i < widget.families.length; i++) _railItem(widget.families[i].name, i + 1),
-            ]),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i <= widget.families.length; i++) KeyedSubtree(key: _railKeys[i], child: _railItem(i == 0 ? 'All categories' : widget.families[i - 1].name, i)),
+              ]),
+            ),
           ),
           Expanded(
-            child: ListView.builder(
-              key: ValueKey(_at),
-              padding: EdgeInsets.fromLTRB(14, 14, 14, 24 + MediaQuery.viewPaddingOf(context).bottom),
-              itemCount: count,
-              itemBuilder: (context, i) {
-                if (_at == 0 && i == 0) return _section('All categories', [_tile(label: 'All top-ranking products', icon: Icons.workspace_premium_outlined, on: widget.current == null, pick: null)]);
-                final fam = families[_at == 0 ? i - 1 : i];
-                return _section(fam.name, [
-                  _tile(label: 'All ${fam.name}', icon: Icons.grid_view_rounded, on: widget.current?.id == fam.id, pick: fam),
-                  for (final k in fam.children.where((k) => k.recursiveProductCount > 0)) _tile(label: k.name, image: k.displayThumbnail, on: widget.current?.id == k.id, pick: k),
-                ]);
-              },
-            ),
+            child: LayoutBuilder(builder: (context, c) {
+              final tile = (c.maxWidth - _pad * 2 - _gap * 2) / 3;
+              final cellH = tile + 6 + labelH;
+              final n = widget.families.length + 1;
+              final extents = [
+                for (var i = 0; i < n; i++)
+                  () {
+                    final cells = i == 0 ? 1 : 1 + _kinds(widget.families[i - 1]).length;
+                    final rows = (cells / 3).ceil();
+                    return titleH + 12 + rows * cellH + (rows - 1) * _run + 22;
+                  }(),
+              ];
+              final starts = <double>[0];
+              for (var i = 0; i < n - 1; i++) {
+                starts.add(starts.last + extents[i]);
+              }
+              _starts = starts;
+              if (!_placed) {
+                _placed = true;
+                final s = _sectionOfCurrent();
+                if (s > 0) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || !_right.hasClients) return;
+                    _right.jumpTo(math.min(_starts[s], _right.position.maxScrollExtent));
+                    setState(() => _at = s);
+                    _showInRail(s);
+                  });
+                }
+              }
+              return ListView.builder(
+                controller: _right,
+                // Room under the last family for it to come up to the top, as any other does.
+                padding: EdgeInsets.fromLTRB(_pad, _pad, _pad, math.max(24 + MediaQuery.viewPaddingOf(context).bottom, c.maxHeight - extents.last - _pad)),
+                itemCount: n,
+                itemExtentBuilder: (i, _) => extents[i],
+                itemBuilder: (context, i) => _section(i, tile, labelH, titleH),
+              );
+            }),
           ),
         ]),
       ),
     ]);
   }
 
-  Widget _section(String title, List<Widget> cells) => Padding(
-        padding: const EdgeInsets.only(bottom: 22),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: _ink)),
-          const SizedBox(height: 12),
-          LayoutBuilder(builder: (context, c) {
-            const gap = 10.0;
-            final w = (c.maxWidth - 2 * gap) / 3;
-            return Wrap(spacing: gap, runSpacing: 14, children: [for (final cell in cells) SizedBox(width: w, child: cell)]);
-          }),
-        ]),
-      );
-
   Widget _railItem(String label, int i) {
     final on = i == _at;
     return Material(
       color: on ? Colors.white : Colors.transparent,
       child: InkWell(
-        onTap: () => setState(() => _at = i),
+        onTap: () => _go(i),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 16, 10, 16),
           child: Text(label, style: TextStyle(fontSize: 13, height: 1.25, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: const Color(0xFF333333))),
@@ -559,20 +621,43 @@ class _ScopeSheetState extends State<_ScopeSheet> {
     );
   }
 
-  Widget _tile({required String label, String? image, IconData? icon, required bool on, required CategoryNode? pick}) => GestureDetector(
+  Widget _section(int i, double tile, double labelH, double titleH) {
+    final fam = i == 0 ? null : widget.families[i - 1];
+    final current = widget.current?.id;
+    final cells = <Widget>[
+      if (fam == null)
+        _tile(label: 'All top-ranking products', icon: Icons.workspace_premium_outlined, on: current == null, pick: null, tile: tile, labelH: labelH)
+      else ...[
+        _tile(label: 'All ${fam.name}', icon: Icons.grid_view_rounded, on: current == fam.id, pick: fam, tile: tile, labelH: labelH),
+        for (final k in _kinds(fam)) _tile(label: k.name, image: k.displayThumbnail, on: current == k.id, pick: k, tile: tile, labelH: labelH),
+      ],
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(height: titleH, child: Text(fam?.name ?? 'All categories', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, height: 1.2, fontWeight: FontWeight.w700, color: _ink))),
+      const SizedBox(height: 12),
+      Wrap(spacing: _gap, runSpacing: _run, children: cells),
+    ]);
+  }
+
+  Widget _tile({required String label, String? image, IconData? icon, required bool on, required CategoryNode? pick, required double tile, required double labelH}) => GestureDetector(
         onTap: () => Navigator.pop(context, _Pick(pick)),
         behavior: HitTestBehavior.opaque,
-        child: Column(children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Container(
+        child: SizedBox(
+          width: tile,
+          child: Column(children: [
+            Container(
+              width: tile,
+              height: tile,
               decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(8), border: on ? Border.all(color: C.brandDark, width: 1.5) : null),
               clipBehavior: Clip.antiAlias,
-              child: icon != null ? Icon(icon, size: 30, color: const Color(0xFF333333)) : NetImg(image, width: 100),
+              child: icon != null ? Icon(icon, size: 30, color: const Color(0xFF333333)) : NetImg(image, width: tile),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, color: Color(0xFF666666))),
-        ]),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: labelH,
+              child: Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, color: Color(0xFF666666))),
+            ),
+          ]),
+        ),
       );
 }
