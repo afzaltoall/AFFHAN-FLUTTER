@@ -79,7 +79,7 @@ class _SignInScreenState extends State<SignInScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
           Center(child: Image.asset('assets/images/logo.png', width: 64, height: 64)),
           const SizedBox(height: 14),
-          Text(_create ? 'Create your account' : 'Sign in', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.3)),
+          Text(_create ? 'Create your account' : 'Sign in', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.3)),
           const SizedBox(height: 4),
           Text(_create ? 'One screen, and you are in — no code to wait for.' : widget.reason, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: C.s500)),
           const SizedBox(height: 24),
@@ -91,7 +91,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: _google
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
                   : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Container(width: 22, height: 22, alignment: Alignment.center, child: const Text('G', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF4285F4)))),
+                      Container(width: 22, height: 22, alignment: Alignment.center, child: const Text('G', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4285F4)))),
                       const SizedBox(width: 10),
                       const Text('Continue with Google'),
                     ]),

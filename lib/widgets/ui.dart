@@ -61,31 +61,22 @@ class GlassProductCard extends StatelessWidget {
         child: InkWell(
           onTap: onOpen,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              height: 150,
+            Expanded(
               child: Stack(fit: StackFit.expand, children: [
                 NetImg(product.imageUrl, width: 180),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  right: 48,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 4)]),
-                      child: Text(product.chip.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.3, color: C.s700)),
-                    ),
-                  ),
-                ),
                 Positioned(right: 8, top: 8, child: HeartButton(productId: product.id)),
               ]),
             ),
+            Container(
+              color: const Color(0xFFEEF7F9),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: Text(product.chip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: C.brandDeep)),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 0),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: SizedBox(
-                height: 38,
-                child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w700, color: C.ink, letterSpacing: -0.1)),
+                height: 37,
+                child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3, color: Color(0xFF222222))),
               ),
             ),
             Padding(
@@ -99,7 +90,7 @@ class GlassProductCard extends StatelessWidget {
                   child: const SizedBox(
                     height: 34,
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text('Inquire Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.brandDark)),
+                      Text('Inquire Now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.brandDark)),
                       SizedBox(width: 4),
                       Icon(Icons.chevron_right_rounded, size: 17, color: C.brandDark),
                     ]),
@@ -240,7 +231,7 @@ class PrimaryButton extends StatelessWidget {
     return SizedBox(
       height: 50,
       child: FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontFamily: kFont, fontSize: 15.5, fontWeight: FontWeight.w800)),
+        style: FilledButton.styleFrom(backgroundColor: color, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontFamily: kFont, fontSize: 15.5, fontWeight: FontWeight.w700)),
         onPressed: busy ? null : onPressed,
         child: busy
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
@@ -416,7 +407,7 @@ class EmptyState extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 64, height: 64, decoration: const BoxDecoration(color: C.s100, shape: BoxShape.circle), child: Icon(icon, size: 30, color: C.s500)),
           const SizedBox(height: 16),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
           const SizedBox(height: 6),
           Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: C.s500)),
           if (action != null) ...[

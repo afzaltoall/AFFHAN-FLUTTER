@@ -162,7 +162,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 8, 6),
         child: Row(children: [
-          Expanded(child: Text(p == null ? 'Request for Quotation' : 'Request a Quote', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: C.s900))),
+          Expanded(child: Text(p == null ? 'Request for Quotation' : 'Request a Quote', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: C.s900))),
           IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.s500)),
         ]),
       ),
@@ -177,7 +177,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.chip.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: C.receipt)),
+                    Text(p.chip.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: C.receipt)),
                     const SizedBox(height: 3),
                     Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: C.s800)),
                   ]),
@@ -384,7 +384,7 @@ class _Receipt extends StatelessWidget {
         const SizedBox(height: 8),
         Container(width: 52, height: 52, decoration: const BoxDecoration(color: Color(0xFFDCFCE7), shape: BoxShape.circle), child: const Icon(Icons.check_rounded, size: 30, color: Color(0xFF16A34A))),
         const SizedBox(height: 14),
-        const Text('Request sent', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.3)),
+        const Text('Request sent', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.3)),
         const SizedBox(height: 2),
         const Text('Your request is with our sourcing team.', style: TextStyle(fontSize: 14.5, color: C.s500)),
         const SizedBox(height: 16),
@@ -395,7 +395,7 @@ class _Receipt extends StatelessWidget {
             if (product != null) ...[SizedBox(width: 64, height: 64, child: NetImg(product!.imageUrl, width: 64, radius: 12, blend: true)), const SizedBox(width: 12)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (product != null) Text(product!.chip.toUpperCase(), maxLines: 1, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: C.receipt)),
+                if (product != null) Text(product!.chip.toUpperCase(), maxLines: 1, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: C.receipt)),
                 Text(product?.name ?? what, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w700, color: C.s800)),
                 const SizedBox(height: 8),
                 Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: C.s100, borderRadius: BorderRadius.circular(99)), child: Text(moq, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.s600))),
@@ -410,7 +410,7 @@ class _Receipt extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('AFFHAN Sourcing Team', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.s700)),
+              const Text('AFFHAN Sourcing Team', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.s700)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),

@@ -127,7 +127,7 @@ class _InquiryCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(color: tone.$1, borderRadius: BorderRadius.circular(99)),
-          child: Text(row.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: tone.$2)),
+          child: Text(row.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tone.$2)),
         ),
         if (row.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(row.message, style: const TextStyle(fontSize: 13.5, height: 1.45, color: C.s600))),
         if (row.note != null)

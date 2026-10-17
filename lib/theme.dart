@@ -28,10 +28,13 @@ abstract final class C {
   static const tile = Color(0xFFF5F5F5);
 }
 
-const kFont = 'Plus Jakarta Sans';
+/// The app's type: Roboto, the phone's own, as Alibaba's app sets its type (the owner, 2026-10-16: Home and
+/// Categories in the website's Plus Jakarta Sans beside My AFFHAN and the product page in Roboto read as two sizes of
+/// everything). Roboto has no 800: the extra-bold weights are bold now, as Alibaba's headings are.
+const kFont = 'Roboto';
 
-/// My AFFHAN's type, as the website's (Roboto, the phone's own).
-const kMeFont = 'Roboto';
+/// My AFFHAN's type, the same.
+const kMeFont = kFont;
 
 ThemeData buildTheme() {
   final base = ThemeData(

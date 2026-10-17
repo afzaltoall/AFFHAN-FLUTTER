@@ -192,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Where the row of modes reaches its place under the families: the feed's own top.
-  double get _feedTop => _WaysIn.height + (_tileItems().isEmpty ? 0 : _Tiles.height);
+  double get _feedTop => _WaysIn.height + (_tileItems().isEmpty ? 0 : _Tiles.heightFor(context));
 
   /// To the feed's top when it is further down; `reveal`, from the ways in: to it from above too, so it shows.
   void _toFeedTop({bool reveal = false}) {
@@ -267,8 +267,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final seen = <String>{};
     final cats = [...mine, ..._suggested].where((n) => seen.add(n.id)).take(8);
     return [
-      if (last != null) _TileItem('Browsing history', last.imageUrl, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen())), history: true),
-      for (final n in cats) _TileItem(categoryLabel(n.name, _index[n.parentId]?.name), n.displayThumbnail, () => openCategory(context, n)),
+      if (last != null) _TileItem('Browsing history', last.imageUrl, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+      for (final n in cats)
+        _TileItem(
+          '${mine.contains(n) ? 'Keep looking for ' : ''}${categoryLabel(n.name, _index[n.parentId]?.name)}',
+          n.displayThumbnail,
+          () => openCategory(context, n),
+        ),
     ];
   }
 
@@ -314,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
           sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 255),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 290),
             delegate: SliverChildBuilderDelegate(
               (context, i) {
                 if (i >= _products.length) return const CardSkeleton(glass: true);
@@ -545,7 +550,7 @@ class _FamiliesHeader extends SliverPersistentHeaderDelegate {
       child: Stack(children: [
         ListView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(left: 16, right: 56),
+          padding: const EdgeInsets.only(left: 14, right: 56),
           children: [
             _FamilyTab(label: 'All', on: picked == null, onTap: () => onPick(null)),
             for (final f in families) _FamilyTab(label: f.name, on: picked == f.id, onTap: () => onPick(f.id)),
@@ -637,8 +642,8 @@ class _FamilyTab extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Spacer(),
             Stack(alignment: Alignment.center, children: [
-              Opacity(opacity: 0, child: Text(label, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700))),
-              Text(label, style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? C.s900 : C.s500)),
+              Opacity(opacity: 0, child: Text(label, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700))),
+              Text(label, style: TextStyle(fontSize: 15.5, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: on ? const Color(0xFF111111) : C.meInk)),
             ]),
             const Spacer(),
             AnimatedOpacity(
@@ -677,18 +682,18 @@ class _WaysIn extends StatelessWidget {
         itemBuilder: (context, i) {
           final w = ways[i];
           return Material(
-            color: Colors.white.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(10),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               onTap: w.$3,
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 140),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                constraints: const BoxConstraints(maxWidth: 150),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset('assets/ways-in/${w.$2}.webp', width: 28, height: 28),
+                  Image.asset('assets/ways-in/${w.$2}.webp', width: 30, height: 30),
                   const SizedBox(width: 8),
-                  Flexible(child: Text(w.$1, maxLines: 2, style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600, color: C.s800))),
+                  Flexible(child: Text(w.$1, maxLines: 2, style: const TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: Color(0xFF222222)))),
                 ]),
               ),
             ),
@@ -700,11 +705,10 @@ class _WaysIn extends StatelessWidget {
 }
 
 class _TileItem {
-  const _TileItem(this.label, this.image, this.onTap, {this.history = false});
+  const _TileItem(this.label, this.image, this.onTap);
   final String label;
   final String? image;
   final VoidCallback onTap;
-  final bool history;
 }
 
 /// Alibaba's tiles (the owner's image 8): Browsing history with the latest picture, then the categories the account
@@ -712,11 +716,12 @@ class _TileItem {
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.items});
   final List<_TileItem> items;
-  static const height = 136.0;
+  /// Its height at the reader's text size: the row's top gap, the picture, the caption's two lines.
+  static double heightFor(BuildContext context) => 12 + 8 + 88 + 6 + MediaQuery.textScalerOf(context).scale(13) * 1.25 * 2 + 10;
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: height,
+      height: heightFor(context),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
@@ -731,27 +736,13 @@ class _Tiles extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               onTap: t.onTap,
               child: SizedBox(
-                width: 98,
+                width: 104,
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SizedBox(height: MediaQuery.textScalerOf(context).scale(12) * 1.25 * 2 + 1, child: Text(t.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w700, color: C.s900))),
-                    const SizedBox(height: 5),
-                    Expanded(
-                      child: Stack(fit: StackFit.expand, children: [
-                        NetImg(t.image, width: 90, radius: 10),
-                        if (t.history)
-                          Positioned(
-                            left: 4,
-                            bottom: 4,
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), shape: BoxShape.circle),
-                              child: const Icon(Icons.history_rounded, size: 14, color: C.s700),
-                            ),
-                          ),
-                      ]),
-                    ),
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: Column(children: [
+                    SizedBox(width: 88, height: 88, child: NetImg(t.image, width: 88, radius: 8)),
+                    const SizedBox(height: 6),
+                    Text(t.label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.25, color: Color(0xFF222222))),
                   ]),
                 ),
               ),
@@ -790,14 +781,14 @@ class _ModesHeader extends SliverPersistentHeaderDelegate {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Material(
-                color: m == mode ? C.s900 : Colors.white,
-                shape: StadiumBorder(side: BorderSide(color: m == mode ? C.s900 : C.s200)),
+                color: Colors.white,
+                shape: StadiumBorder(side: BorderSide(color: m == mode ? const Color(0xFF222222) : Colors.transparent, width: 1.4)),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
                   onTap: () => onPick(m),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 15),
-                    child: Center(child: Text(_labels[m]!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: m == mode ? Colors.white : C.s700))),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(child: Text(_labels[m]!, style: TextStyle(fontSize: 14.5, fontWeight: m == mode ? FontWeight.w600 : FontWeight.w400, color: const Color(0xFF222222)))),
                   ),
                 ),
               ),
@@ -843,7 +834,7 @@ class _Inspiration extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: C.s900)),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900)),
                       const SizedBox(height: 2),
                       Text(
                         ['${fmtCount(node.recursiveProductCount)} products', if (parent != null) 'in $parent'].join(' · '),

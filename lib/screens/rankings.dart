@@ -119,7 +119,7 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
               child: Row(children: [
                 const Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Top Ranking', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.3)),
+                    Text('Top Ranking', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.3)),
                     SizedBox(height: 6),
                     Text('The best-stocked categories in our sourcing catalogue, ranked, with a sample of what each one holds. Nothing here carries a price — ask us to quote on anything you see.', style: TextStyle(fontSize: 13, height: 1.45, color: C.s600)),
                   ]),
@@ -205,7 +205,7 @@ class RankTabs extends StatelessWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: tab == t.$1 ? C.brandDark : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                child: Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: tab == t.$1 ? Colors.white : C.s600)),
+                child: Text(t.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tab == t.$1 ? Colors.white : C.s600)),
               ),
             ),
           ),
@@ -249,7 +249,7 @@ class RankCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: C.s900)),
+                Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: C.s900)),
                 if (group.parent != null) Text('in ${group.parent}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.s500)),
               ]),
             ),

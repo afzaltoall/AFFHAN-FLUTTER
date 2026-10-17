@@ -117,7 +117,7 @@ class _CategoriesTop extends StatelessWidget {
         padding: const EdgeInsets.only(left: 16, right: 4),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.s100))),
         child: Row(children: [
-          const Expanded(child: Text('Categories', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.3))),
+          const Expanded(child: Text('Categories', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.3))),
           IconButton(onPressed: () => openSearch(context), tooltip: 'Search', icon: const Icon(Icons.search_rounded, size: 26, color: C.s800)),
           IconButton(onPressed: () => openPhotoSearch(context), tooltip: 'Search by photo', icon: const Icon(Icons.photo_camera_outlined, size: 24, color: C.s800)),
         ]),
@@ -218,7 +218,7 @@ class _RightPaneState extends State<_RightPane> {
           else if (node == null)
             ..._forYou()
           else ...[
-            Text(node.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
+            Text(node.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
             if (node.promotedCopy && node.promotedParentName != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text('In ${node.promotedParentName}', style: const TextStyle(fontSize: 12, color: C.s500))),
             const SizedBox(height: 12),
             ..._groups(node),
@@ -227,7 +227,7 @@ class _RightPaneState extends State<_RightPane> {
             const SizedBox(height: 18),
             const Divider(height: 1, color: C.s100),
             const SizedBox(height: 16),
-            const Text('Get product inspiration', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
+            const Text('Get product inspiration', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
             const SizedBox(height: 12),
           ],
         ]),
@@ -260,13 +260,13 @@ class _RightPaneState extends State<_RightPane> {
     return [
       const _Banner(),
       const SizedBox(height: 18),
-      const Text('Recommendations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900)),
+      const Text('Recommendations', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
       const SizedBox(height: 12),
       _KindGrid(kinds: widget.popular, top: leaders, lead: const _RankingCell()),
       if (widget.leaders.isNotEmpty) ...[
         const SizedBox(height: 20),
         Row(children: [
-          const Expanded(child: Text('No. 1 in each category', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.s900))),
+          const Expanded(child: Text('No. 1 in each category', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900))),
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen())),
@@ -377,14 +377,14 @@ class _Banner extends StatelessWidget {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Source anything from China', style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w800, color: Colors.white)),
+                const Text('Source anything from China', style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w700, color: Colors.white)),
                 const SizedBox(height: 4),
                 Text('Verified factories, checked by our team, shipped to your door', style: TextStyle(fontSize: 11.5, height: 1.35, color: Colors.white.withValues(alpha: 0.86))),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-                  child: const Text('Request a quote', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.brandDark)),
+                  child: const Text('Request a quote', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.brandDark)),
                 ),
               ]),
             ),
@@ -417,7 +417,7 @@ class _ThemeBand extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF7C2D12))),
+            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF7C2D12))),
             const SizedBox(height: 2),
             Text(line, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.3, color: Color(0xFF9A3412))),
           ]),
@@ -842,7 +842,7 @@ class _CategoryPageState extends State<CategoryPage> {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Text.rich(
               TextSpan(text: '${n.name} ', children: [TextSpan(text: '(${fmtCount(n.recursiveProductCount)})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.s500))]),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: C.s900, height: 1.2),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.s900, height: 1.2),
             ),
           ),
         ),
@@ -875,7 +875,7 @@ class _CategoryPageState extends State<CategoryPage> {
                         const Text('Our catalogue shows what we source, not all of it. Tell us what you need and our team in China will find it.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.45, color: C.s500)),
                         const SizedBox(height: 12),
                         FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: C.brandDark, shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w800)),
+                          style: FilledButton.styleFrom(backgroundColor: C.brandDark, shape: const StadiumBorder(), textStyle: const TextStyle(fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w700)),
                           onPressed: () => showQuote(context, lookingFor: n.name),
                           child: const Text('Request this product'),
                         ),

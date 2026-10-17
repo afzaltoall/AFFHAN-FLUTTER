@@ -304,7 +304,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
                   Row(children: [
                     Icon(Icons.verified_user_outlined, size: 18, color: C.meInk),
                     SizedBox(width: 6),
-                    Expanded(child: Text.rich(TextSpan(text: 'Request a quote', style: TextStyle(fontWeight: FontWeight.w800), children: [TextSpan(text: ' on any product', style: TextStyle(fontWeight: FontWeight.w400))]), style: TextStyle(fontFamily: kMeFont, fontSize: 15, color: C.meInk))),
+                    Expanded(child: Text.rich(TextSpan(text: 'Request a quote', style: TextStyle(fontWeight: FontWeight.w700), children: [TextSpan(text: ' on any product', style: TextStyle(fontWeight: FontWeight.w400))]), style: TextStyle(fontFamily: kMeFont, fontSize: 15, color: C.meInk))),
                   ]),
                   SizedBox(height: 6),
                   Text('Verified factories · Checked in China · Door-to-door shipping', style: TextStyle(fontFamily: kMeFont, fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D))),
@@ -317,7 +317,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
                   child: InkWell(
                     onTap: () => Shell.go(2),
                     child: Column(children: [
-                      Text('${e.value}', style: const TextStyle(fontFamily: kMeFont, fontSize: 20, fontWeight: FontWeight.w800, color: C.meInk)),
+                      Text('${e.value}', style: const TextStyle(fontFamily: kMeFont, fontSize: 20, fontWeight: FontWeight.w700, color: C.meInk)),
                       const SizedBox(height: 2),
                       Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12, color: C.meText)),
                     ]),
@@ -630,7 +630,7 @@ class ProfileScreen extends StatelessWidget {
             Material(
               color: Colors.white,
               child: ListTile(
-                leading: const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+                leading: const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF4285F4))),
                 title: const Text('Google', style: TextStyle(fontFamily: kMeFont, fontSize: 16, color: C.meInk)),
                 trailing: Text(google ? 'Connected' : 'Sign in with Google once to connect', style: const TextStyle(fontFamily: kMeFont, fontSize: 13.5, color: C.meText)),
               ),

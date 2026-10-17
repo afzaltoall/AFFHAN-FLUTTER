@@ -139,7 +139,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
                           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.s100)),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [
-                              Expanded(child: Text(s.reference, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: C.brandDark))),
+                              Expanded(child: Text(s.reference, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.brandDark))),
                               if (s.createdAt != null) Text(DateFormat('d MMM yyyy').format(s.createdAt!.toLocal()), style: const TextStyle(fontSize: 12.5, color: C.s500)),
                             ]),
                             const SizedBox(height: 8),
@@ -200,15 +200,15 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       appBar: pageBar('About Us'),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('AFFHAN INTERNATIONAL PVT LTD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: C.brandDark)),
+        const Text('AFFHAN INTERNATIONAL PVT LTD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: C.brandDark)),
         const SizedBox(height: 8),
-        const Text('Sourcing from China, since $kFoundedYear', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const Text('Sourcing from China, since $kFoundedYear', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
         const SizedBox(height: 14),
         const Text('We find the factory, check the goods before they are packed, and move them to your door. The catalogue in this app is a guide to what we can source — not stock we hold — which is why nothing in it carries a price: every quote is built for what you ask.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
         const SizedBox(height: 12),
         const Text('Being in Guangzhou matters more than it sounds. It means someone can stand in the supplier\'s building and check the goods before they are packed — while a fault is still the factory\'s to fix, not yours.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
         const SizedBox(height: 24),
-        const Text('What we do', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const Text('What we do', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
         const SizedBox(height: 10),
         for (final s in kServices)
           Padding(
@@ -220,7 +220,7 @@ class AboutScreen extends StatelessWidget {
             ]),
           ),
         const SizedBox(height: 14),
-        const Text('Our offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const Text('Our offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
         const SizedBox(height: 10),
         for (final o in kOffices)
           ListTile(
@@ -241,7 +241,7 @@ class CareersScreen extends StatelessWidget {
     return Scaffold(
       appBar: pageBar('Careers'),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('Find your place in the crossing', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const Text('Find your place in the crossing', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
         const SizedBox(height: 14),
         const Text('Real ownership from day one. Learn the craft of sourcing, QC and freight from a team that has been shipping since 2000 — and rise as fast as your ambition. What you can do matters more than where you studied.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
         const SizedBox(height: 22),
@@ -269,7 +269,7 @@ class ContactScreen extends StatelessWidget {
     return Scaffold(
       appBar: pageBar('Help & Contact'),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('Talk to the sourcing team', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: C.s900, letterSpacing: -0.4)),
+        const Text('Talk to the sourcing team', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
         const SizedBox(height: 12),
         const Text('Tell us what you need and the quantity. We come back with a quote based on your specification — there is no price list, because what a thing costs depends on what you are asking for.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
         const SizedBox(height: 20),
@@ -283,11 +283,11 @@ class ContactScreen extends StatelessWidget {
           Expanded(child: _ContactButton(icon: Icons.mail_outline_rounded, label: 'Email', onTap: () => openExternal(context, 'mailto:$kContactEmail'))),
         ]),
         const SizedBox(height: 26),
-        const Text('Head office', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const Text('Head office', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
         const SizedBox(height: 8),
         const Text('AFFHAN INTERNATIONAL PVT LTD\n$kHeadOfficeAddress', style: TextStyle(fontSize: 14.5, height: 1.6, color: C.s700)),
         const SizedBox(height: 20),
-        const Text('Offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.s900)),
+        const Text('Offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
         for (final o in kOffices)
           ListTile(
             contentPadding: EdgeInsets.zero,

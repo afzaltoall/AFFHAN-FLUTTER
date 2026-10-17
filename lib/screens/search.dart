@@ -232,9 +232,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('BEST MATCH', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: C.brandDark)),
+                    const Text('BEST MATCH', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: C.brandDark)),
                     const SizedBox(height: 2),
-                    Text(best.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w800, color: C.s900)),
+                    Text(best.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: C.s900)),
                     const SizedBox(height: 2),
                     Text(['${_count.format(best.total > 0 ? best.total : (countOf(best.id) ?? 0))} products', if (best.parent != null) 'in ${best.parent}'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.s500)),
                   ]),
@@ -331,7 +331,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Row(children: [
               const Icon(Icons.search_rounded, size: 18, color: C.brandDark),
               const SizedBox(width: 10),
-              Expanded(child: Text.rich(TextSpan(text: 'See all results for ', children: [TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 14, color: C.s600))),
+              Expanded(child: Text.rich(TextSpan(text: 'See all results for ', children: [TextSpan(text: '"$typed"', style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900))]), style: const TextStyle(fontSize: 14, color: C.s600))),
               const Icon(Icons.keyboard_return_rounded, size: 16, color: C.s400),
             ]),
           ),
@@ -457,7 +457,7 @@ class _SearchScreenState extends State<SearchScreen> {
               SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Search by photo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: C.s900)),
+                  Text('Search by photo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900)),
                   SizedBox(height: 2),
                   Text('Snap a product, and we find it in our catalogue.', style: TextStyle(fontSize: 13, color: C.s600)),
                 ]),
@@ -471,7 +471,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 8, 8),
           child: Row(children: [
-            const Expanded(child: Text('Recent searches', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: C.s900))),
+            const Expanded(child: Text('Recent searches', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900))),
             TextButton(onPressed: () async {
               (await SharedPreferences.getInstance()).remove('recent_searches');
               setState(() => _recent = []);
@@ -496,7 +496,7 @@ class _Head extends StatelessWidget {
   const _Head(this.text);
   final String text;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: C.s500)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: C.s500)));
 }
 
 /// A tag in the "We read this as" line.
@@ -661,7 +661,7 @@ Future<void> openPhotoSearch(BuildContext context) async {
     builder: (context) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SheetHandle(),
-        const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 2), child: Text('Search by photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+        const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 2), child: Text('Search by photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
         const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text('A clear photo of one product works best.', style: TextStyle(fontSize: 13.5, color: C.s500))),
         ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFE8F7FA), child: Icon(Icons.photo_camera_outlined, color: C.brandDark)), title: const Text('Take a photo', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(context, ImageSource.camera)),
         ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFE8F7FA), child: Icon(Icons.photo_library_outlined, color: C.brandDark)), title: const Text('Choose from your photos', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(context, ImageSource.gallery)),
@@ -967,7 +967,7 @@ class _PhotoResultsState extends State<PhotoResults> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _stage(),
             const SizedBox(height: 12),
-            Text.rich(TextSpan(text: 'We think this is ', style: const TextStyle(color: C.s600), children: [TextSpan(text: _what, style: const TextStyle(fontWeight: FontWeight.w800, color: C.s900))]), style: const TextStyle(fontSize: 15)),
+            Text.rich(TextSpan(text: 'We think this is ', style: const TextStyle(color: C.s600), children: [TextSpan(text: _what, style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900))]), style: const TextStyle(fontSize: 15)),
             if (_found.length > 1) ...[
               const SizedBox(height: 10),
               const Text('Found in your photo — tap one to search for it', style: TextStyle(fontSize: 12.5, color: C.s500)),
@@ -1203,7 +1203,7 @@ class _CatChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Text.rich(
             TextSpan(children: [
-              if (best) const TextSpan(text: 'BEST MATCH  ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: C.brandDark)),
+              if (best) const TextSpan(text: 'BEST MATCH  ', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: C.brandDark)),
               TextSpan(text: cat.name),
               if (cat.total > 0) TextSpan(text: '  ${_count.format(cat.total)}', style: const TextStyle(fontWeight: FontWeight.w500, color: C.s400)),
             ]),

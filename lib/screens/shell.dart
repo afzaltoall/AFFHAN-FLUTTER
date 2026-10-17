@@ -123,7 +123,9 @@ class _HomeBadge extends StatelessWidget {
   const _HomeBadge();
   @override
   Widget build(BuildContext context) =>
-      Image.asset('assets/images/emblem.webp', width: 32, height: 26, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+      // The size of the icons beside it (the owner, 2026-10-17: at 32 points it read as very big). Their outlines sit
+      // inside 22-point boxes; the emblem fills its own, so it is drawn a little under them.
+      Image.asset('assets/images/emblem.webp', width: 24, height: 19, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
 }
 
 class _SignInStrip extends StatelessWidget {
@@ -137,7 +139,7 @@ class _SignInStrip extends StatelessWidget {
       child: Row(children: [
         const Expanded(child: Text('Sign in to request quotes and track them', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: C.s700))),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: C.brandDark, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w800)),
+          style: FilledButton.styleFrom(backgroundColor: C.brandDark, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 16), textStyle: const TextStyle(fontFamily: kFont, fontSize: 13, fontWeight: FontWeight.w700)),
           onPressed: () => requireSignIn(context, 'Sign in to AFFHAN'),
           child: const Text('Sign in'),
         ),
