@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api.dart';
 import '../data/company.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/brand_icons.dart';
 import '../widgets/ui.dart';
 import 'product.dart';
 import 'quote.dart';
@@ -159,13 +161,15 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
 /// AFFHAN's profiles, each by its site (brand.ts SOCIAL_PROFILES), as My AFFHAN's foot on the website.
 class FollowAffhan extends StatelessWidget {
   const FollowAffhan({super.key});
+  // The website's own marks (widgets/brand_icons.dart). X's is named Twitter beside its mark, as the website's footer
+  // calls it Twitter/X: a close cross and the letter X had read as two Xs (the owner, 2026-10-17).
   static const _links = [
-    ('Facebook', 'https://www.facebook.com/affhaninternational', Icons.facebook_rounded),
-    ('Instagram', 'https://www.instagram.com/affhanglobal', Icons.camera_alt_outlined),
-    ('YouTube', 'https://www.youtube.com/@affhan_global', Icons.play_circle_outline_rounded),
-    ('LinkedIn', 'https://www.linkedin.com/company/affhanglobal/', Icons.business_center_outlined),
-    ('TikTok', 'https://www.tiktok.com/@affhan_global', Icons.music_note_rounded),
-    ('X', 'https://x.com/affhan_shipping', Icons.close_rounded),
+    ('Facebook', 'https://www.facebook.com/affhaninternational', BrandIcons.facebook),
+    ('Instagram', 'https://www.instagram.com/affhanglobal', BrandIcons.instagram),
+    ('YouTube', 'https://www.youtube.com/@affhan_global', BrandIcons.youtube),
+    ('LinkedIn', 'https://www.linkedin.com/company/affhanglobal/', BrandIcons.linkedin),
+    ('TikTok', 'https://www.tiktok.com/@affhan_global', BrandIcons.tiktok),
+    ('Twitter', 'https://x.com/affhan_shipping', BrandIcons.x),
   ];
   // Two rows of three, each its icon and name on a light pill, the rows on the More grid's own edges: six
   // fixed cells in one row left the names touching (the owner, 2026-10-17).
@@ -191,7 +195,7 @@ class FollowAffhan extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => openExternal(context, l.$2),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(l.$3, size: 18, color: C.meInk),
+                      SvgPicture.string(l.$3, width: 17, height: 17, theme: const SvgTheme(currentColor: C.meInk)),
                       const SizedBox(width: 6),
                       Flexible(child: Text(l.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.meInk))),
                     ]),
