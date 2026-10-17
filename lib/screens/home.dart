@@ -664,13 +664,16 @@ class _WaysIn extends StatelessWidget {
   const _WaysIn({required this.onRanking});
   final VoidCallback onRanking;
   static const height = 62.0;
+  static const _wayStyle = TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: Color(0xFF222222));
   @override
   Widget build(BuildContext context) {
     final ways = [
-      ('Source by category', 'source', () => Shell.go(1)),
-      ('Request for Quotation', 'request', () => showQuote(context)),
-      ('Top Ranking', 'ranking', onRanking),
-      ('AFFHAN Shipping', 'shipping', () => openWeb(context, '/shipping/')),
+      // The last field: the name on one line, its card as wide as it needs (the owner, 2026-10-17: AFFHAN Shipping in
+      // one line).
+      ('Source by category', 'source', () => Shell.go(1), false),
+      ('Request for Quotation', 'request', () => showQuote(context), false),
+      ('Top Ranking', 'ranking', onRanking, true),
+      ('AFFHAN Shipping', 'shipping', () => openWeb(context, '/shipping/'), true),
     ];
     return SizedBox(
       height: height,
@@ -690,12 +693,15 @@ class _WaysIn extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               onTap: w.$3,
               child: Container(
-                width: 139,
+                constraints: const BoxConstraints(minWidth: 139),
                 padding: const EdgeInsets.symmetric(horizontal: 7),
-                child: Row(children: [
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Image.asset('assets/ways-in/${w.$2}.webp', width: 36, height: 36),
                   const SizedBox(width: 3),
-                  Expanded(child: Text(w.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: Color(0xFF222222)))),
+                  if (w.$4)
+                    Text(w.$1, maxLines: 1, softWrap: false, style: _wayStyle)
+                  else
+                    SizedBox(width: 139 - 14 - 36 - 3, child: Text(w.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: _wayStyle)),
                 ]),
               ),
             ),
