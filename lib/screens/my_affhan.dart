@@ -531,10 +531,10 @@ Future<void> showAccounts(BuildContext context) {
         ),
         for (final a in Session.I.accounts)
           ListTile(
-            leading: CircleAvatar(backgroundColor: const Color(0xFFFFE9E0), child: Text(a.name.isEmpty ? '?' : a.name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFE5532D)))),
+            leading: CircleAvatar(backgroundColor: const Color(0xFFE3F2F6), child: Text(a.name.isEmpty ? '?' : a.name[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700, color: C.brandDark))),
             title: Text(a.name, style: const TextStyle(fontFamily: kMeFont, fontWeight: FontWeight.w700)),
             subtitle: Text(mask(a.email)),
-            trailing: a.id == Session.I.user?.id ? const Icon(Icons.check_rounded, color: Color(0xFFE5532D)) : null,
+            trailing: a.id == Session.I.user?.id ? const Icon(Icons.check_rounded, color: C.brandDark) : null,
             onTap: () async {
               Navigator.pop(sheet);
               if (a.id == Session.I.user?.id) return;

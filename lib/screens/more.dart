@@ -167,27 +167,39 @@ class FollowAffhan extends StatelessWidget {
     ('TikTok', 'https://www.tiktok.com/@affhan_global', Icons.music_note_rounded),
     ('X', 'https://x.com/affhan_shipping', Icons.close_rounded),
   ];
+  // Two rows of three, each its icon and name on a light pill, the rows on the More grid's own edges: six
+  // fixed cells in one row left the names touching (the owner, 2026-10-17).
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Follow AFFHAN', style: TextStyle(fontFamily: kMeFont, fontSize: 13, color: Color(0xFF999999))),
-        const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final l in _links)
-            GestureDetector(
-              onTap: () => openExternal(context, l.$2),
-              child: SizedBox(
-                width: 52,
-                child: Column(children: [
-                  Container(width: 40, height: 40, decoration: const BoxDecoration(color: Color(0xFFF5F5F7), shape: BoxShape.circle), child: Icon(l.$3, size: 20, color: C.meInk)),
-                  const SizedBox(height: 6),
-                  Text(l.$1, style: const TextStyle(fontFamily: kMeFont, fontSize: 11, color: C.meText)),
-                ]),
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, c) {
+          const gap = 8.0;
+          final w = (c.maxWidth - 2 * gap) / 3;
+          return Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final l in _links)
+              SizedBox(
+                width: w,
+                height: 38,
+                child: Material(
+                  color: const Color(0xFFF5F5F7),
+                  borderRadius: BorderRadius.circular(8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => openExternal(context, l.$2),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(l.$3, size: 18, color: C.meInk),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(l.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.meInk))),
+                    ]),
+                  ),
+                ),
               ),
-            ),
-        ]),
+          ]);
+        }),
       ]),
     );
   }

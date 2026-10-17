@@ -153,8 +153,10 @@ class _ProfileCardState extends State<ProfileCard> {
                 if (i == 0)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: const Color(0xFFFFEFE6), borderRadius: BorderRadius.circular(6)),
-                    child: Text(left[i].$2, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: Color(0xFFC2410C))),
+                    // The website's own tint (its Best match chip): the brand at 8%, the words in its deep teal. Alibaba's
+                    // peach and orange read as someone else's (the owner, 2026-10-17).
+                    decoration: BoxDecoration(color: const Color(0x1427A8C4), borderRadius: BorderRadius.circular(6)),
+                    child: Text(left[i].$2, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.brandDark)),
                   )
                 else
                   Text(left[i].$2, style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.meText)),
@@ -204,11 +206,11 @@ class _Ring extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = Rect.fromLTWH(3, 3, size.width - 6, size.height - 6);
     final back = Paint()
-      ..color = const Color(0xFFEEEEEE)
+      ..color = const Color(0xFFE3F2F6)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4;
     final fore = Paint()
-      ..color = const Color(0xFFFF6A00)
+      ..color = C.brand
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
