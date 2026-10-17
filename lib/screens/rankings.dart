@@ -476,7 +476,9 @@ class _ScopeSheet extends StatefulWidget {
 }
 
 class _ScopeSheetState extends State<_ScopeSheet> {
-  static const _pad = 14.0, _gap = 10.0, _run = 14.0;
+  // Alibaba's sheet, measured on this phone (2026-10-17): titles 15, names 12 in lines 14.3 apart, 13 between tiles, 12
+  // from a picture to its name, 23 between rows, 36 between families.
+  static const _pad = 14.0, _gap = 13.0, _run = 23.0, _toName = 12.0, _afterSection = 36.0;
   final _right = ScrollController();
   late final _railKeys = List.generate(widget.families.length + 1, (_) => GlobalKey());
   int _at = 0;
@@ -505,6 +507,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
     while (i + 1 < _starts.length && _starts[i + 1] <= y) {
       i++;
     }
+    // At the end of the list, the last family, though its title cannot come up to the top.
+    if (_right.offset >= _right.position.maxScrollExtent - 1) i = _starts.length - 1;
     if (i != _at) {
       setState(() => _at = i);
       _showInRail(i);
@@ -538,8 +542,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
   @override
   Widget build(BuildContext context) {
     final ts = MediaQuery.textScalerOf(context);
-    final titleH = ts.scale(16.5) * 1.2;
-    final labelH = ts.scale(12) * 1.25 * 2 + 1;
+    final titleH = ts.scale(15) * 1.2;
+    final labelH = ts.scale(12) * 1.19 * 2 + 1;
     return Column(children: [
       const SheetHandle(),
       Padding(
@@ -557,6 +561,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
             width: 110,
             color: const Color(0xFFF5F5F5),
             child: SingleChildScrollView(
+              // Clear of the phone's own bar, so the last family can be reached and seen.
+              padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i <= widget.families.length; i++) KeyedSubtree(key: _railKeys[i], child: _railItem(i == 0 ? 'All categories' : widget.families[i - 1].name, i)),
               ]),
@@ -565,14 +571,14 @@ class _ScopeSheetState extends State<_ScopeSheet> {
           Expanded(
             child: LayoutBuilder(builder: (context, c) {
               final tile = (c.maxWidth - _pad * 2 - _gap * 2) / 3;
-              final cellH = tile + 6 + labelH;
+              final cellH = tile + _toName + labelH;
               final n = widget.families.length + 1;
               final extents = [
                 for (var i = 0; i < n; i++)
                   () {
                     final cells = i == 0 ? 1 : 1 + _kinds(widget.families[i - 1]).length;
                     final rows = (cells / 3).ceil();
-                    return titleH + 12 + rows * cellH + (rows - 1) * _run + 22;
+                    return titleH + 16 + rows * cellH + (rows - 1) * _run + _afterSection;
                   }(),
               ];
               final starts = <double>[0];
@@ -594,8 +600,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
               }
               return ListView.builder(
                 controller: _right,
-                // Room under the last family for it to come up to the top, as any other does.
-                padding: EdgeInsets.fromLTRB(_pad, _pad, _pad, math.max(24 + MediaQuery.viewPaddingOf(context).bottom, c.maxHeight - extents.last - _pad)),
+                // The list ends where its last family ends, as Alibaba's does (room added under it read as an empty page).
+                padding: EdgeInsets.fromLTRB(_pad, _pad, _pad, 8 + MediaQuery.viewPaddingOf(context).bottom),
                 itemCount: n,
                 itemExtentBuilder: (i, _) => extents[i],
                 itemBuilder: (context, i) => _section(i, tile, labelH, titleH),
@@ -614,8 +620,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
       child: InkWell(
         onTap: () => _go(i),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 16, 10, 16),
-          child: Text(label, style: TextStyle(fontSize: 13, height: 1.25, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: const Color(0xFF333333))),
+          padding: const EdgeInsets.fromLTRB(13, 17, 10, 17),
+          child: Text(label, style: TextStyle(fontSize: 12, height: 1.19, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: const Color(0xFF333333))),
         ),
       ),
     );
@@ -633,8 +639,8 @@ class _ScopeSheetState extends State<_ScopeSheet> {
       ],
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(height: titleH, child: Text(fam?.name ?? 'All categories', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16.5, height: 1.2, fontWeight: FontWeight.w700, color: _ink))),
-      const SizedBox(height: 12),
+      SizedBox(height: titleH, child: Text(fam?.name ?? 'All categories', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700, color: _ink))),
+      const SizedBox(height: 16),
       Wrap(spacing: _gap, runSpacing: _run, children: cells),
     ]);
   }
@@ -652,10 +658,10 @@ class _ScopeSheetState extends State<_ScopeSheet> {
               clipBehavior: Clip.antiAlias,
               child: icon != null ? Icon(icon, size: 30, color: const Color(0xFF333333)) : NetImg(image, width: tile),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: _toName),
             SizedBox(
               height: labelH,
-              child: Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.25, color: Color(0xFF666666))),
+              child: Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.19, color: Color(0xFF666666))),
             ),
           ]),
         ),
