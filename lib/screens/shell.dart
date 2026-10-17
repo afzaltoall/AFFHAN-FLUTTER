@@ -116,27 +116,14 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-/// Home's tab on Home, as Alibaba's turns into its logo (the owner, 2026-10-16): our 3D emblem on white in a ring of
-/// the brand's blues; the house anywhere else. It changes on the tap itself, with no transition (the owner: a turning
-/// card read as slow motion).
+/// Home's tab on Home, as Alibaba's turns into its logo (the owner, 2026-10-16): our 3D emblem itself, no circle
+/// round it (the owner, the same day); the house anywhere else. It changes on the tap itself, with no transition (a
+/// turning card read as slow motion).
 class _HomeBadge extends StatelessWidget {
   const _HomeBadge();
   @override
-  Widget build(BuildContext context) => Container(
-        width: 30,
-        height: 30,
-        padding: const EdgeInsets.all(1.5),
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brand, C.brandDark]),
-          boxShadow: [BoxShadow(color: Color(0x3327A8C4), blurRadius: 6, offset: Offset(0, 2))],
-        ),
-        child: Container(
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-          padding: const EdgeInsets.fromLTRB(3.5, 4.5, 3.5, 3.5),
-          child: Image.asset('assets/images/emblem.webp', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-        ),
-      );
+  Widget build(BuildContext context) =>
+      Image.asset('assets/images/emblem.webp', width: 32, height: 26, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
 }
 
 class _SignInStrip extends StatelessWidget {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '../core/api.dart';
+import '../core/description.dart';
 import '../core/interests.dart';
 import '../core/session.dart';
 import '../models.dart';
@@ -10,10 +10,12 @@ import '../widgets/ui.dart';
 import 'home.dart';
 import 'quote.dart';
 
-/// A product's own page, in Alibaba's way of laying one out: the pictures; the name; its key attributes and how we
-/// source it as plain rows, a grey label and its value; what the supplier says of it; the categories beside its own;
-/// the products most like it; Inquire Now at the foot. Plain rows, not badges and boxed claims: the owner found
-/// those read as generated (2026-10-16). No price, ever: AFFHAN quotes.
+/// A product's own page, in Alibaba's way of laying one out: the pictures (each opens full screen); the name; its key
+/// attributes and how we source it as plain rows, a grey label and its value; its options; its size chart; a few lines
+/// of what the supplier says; the supplier's other pictures in one row; the categories beside its own; the products
+/// most like it; Inquire Now at the foot. Plain rows, not badges and boxed claims, and the supplier's description read
+/// into its parts, never drawn as written: the owner found both read as no page at all (2026-10-16). No price, ever:
+/// AFFHAN quotes.
 class ProductScreen extends StatefulWidget {
   const ProductScreen({super.key, required this.product});
   final Product product;
@@ -23,6 +25,7 @@ class ProductScreen extends StatefulWidget {
 
 class _ProductScreenState extends State<ProductScreen> {
   late Product _p = widget.product;
+  late ParsedDescription _d = parseDescription(_p.description);
   int _at = 0;
 
   CategoryNode? _category;
@@ -36,7 +39,10 @@ class _ProductScreenState extends State<ProductScreen> {
     super.initState();
     Catalogue.product(widget.product.id).then((p) {
       if (!mounted) return;
-      setState(() => _p = p);
+      setState(() {
+        _p = p;
+        _d = parseDescription(p.description);
+      });
       _around();
     }).catchError((_) {});
     // The customer's own trail (Browsing history), only when signed in.
@@ -62,12 +68,25 @@ class _ProductScreenState extends State<ProductScreen> {
     if (mounted) setState(() => _similar = similar);
   }
 
+  void _view(List<String> urls, int at) => Navigator.push(context, PageRouteBuilder(opaque: false, pageBuilder: (_, _, _) => PhotoViewer(urls: urls, initial: at), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child)));
+
   @override
   Widget build(BuildContext context) {
     final pics = _p.gallery;
     final w = MediaQuery.sizeOf(context).width;
     final similar = _similar;
     final category = _category;
+    final options = <(String, List<String>)>[];
+    final attributes = <(String, String)>[];
+    for (final (label, value) in _d.specs) {
+      final o = optionsOf(label, value);
+      o == null ? attributes.add((label, value)) : options.add((label, o));
+    }
+    final saysOrigin = _d.specs.any((s) => RegExp(r'origin|place of', caseSensitive: false).hasMatch(s.$1));
+    String bare(String u) => u.split('?').first;
+    final shown = pics.map(bare).toSet();
+    final more = _d.images.where((u) => !shown.contains(bare(u))).toList();
+    final chart = _d.sizeChart;
     return Scaffold(
       backgroundColor: C.meBand,
       body: CustomScrollView(slivers: [
@@ -85,7 +104,10 @@ class _ProductScreenState extends State<ProductScreen> {
               PageView.builder(
                 itemCount: pics.isEmpty ? 1 : pics.length,
                 onPageChanged: (i) => setState(() => _at = i),
-                itemBuilder: (_, i) => Container(color: C.tile, child: NetImg(pics.isEmpty ? null : pics[i], width: w, fit: BoxFit.contain, blend: true)),
+                itemBuilder: (_, i) => GestureDetector(
+                  onTap: pics.isEmpty ? null : () => _view(pics, i),
+                  child: Container(color: C.tile, child: NetImg(pics.isEmpty ? null : pics[i], width: w, fit: BoxFit.contain, blend: true)),
+                ),
               ),
               if (pics.length > 1)
                 Positioned(
@@ -114,10 +136,65 @@ class _ProductScreenState extends State<ProductScreen> {
                   value: category == null ? _p.chip : categoryLabel(category.name, _parent),
                   onTap: category == null ? null : () => openCategory(context, category),
                 ),
-                const _Row(label: 'Origin', value: 'China'),
+                if (!saysOrigin) const _Row(label: 'Origin', value: 'China'),
+                for (final (label, value) in attributes) _Row(label: label, value: value),
                 if (_p.reference != null) _Row(label: 'Reference', value: _p.reference!),
               ]),
             ),
+            if (options.isNotEmpty)
+              _Section(
+                title: 'Options',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final (label, list) in options) _Options(label: label, options: list),
+                ]),
+              ),
+            if (chart != null && chart.rows.isNotEmpty)
+              _Section(
+                title: 'Size chart',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Table(
+                      defaultColumnWidth: const IntrinsicColumnWidth(),
+                      border: const TableBorder(horizontalInside: BorderSide(color: Color(0xFFF0F0F0))),
+                      children: [
+                        TableRow(
+                          decoration: const BoxDecoration(color: C.tile),
+                          children: [for (final h in chart.headers) _Cell(h, head: true)],
+                        ),
+                        for (final r in chart.rows) TableRow(children: [for (final c in r) _Cell(c)]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Measurements as the factory gives them; the final specification is confirmed with your quote.', style: TextStyle(fontFamily: kMeFont, fontSize: 12, color: Color(0xFF999999))),
+                ]),
+              ),
+            if (_d.paragraphs.isNotEmpty)
+              _Section(
+                title: 'Description',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final t in _d.paragraphs.take(4))
+                    Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(t, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.5, color: C.meInk))),
+                ]),
+              ),
+            // The supplier's other pictures: one row, each opening full screen, never a stack down the page.
+            if (more.isNotEmpty)
+              _Section(
+                title: 'More pictures',
+                child: SizedBox(
+                  height: 96,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: more.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => GestureDetector(
+                      onTap: () => _view(more, i),
+                      child: SizedBox(width: 96, height: 96, child: NetImg(more[i], width: 96, radius: 8)),
+                    ),
+                  ),
+                ),
+              ),
             // How AFFHAN sources it, as Alibaba lists Shipping and Protections: what is done, not a promise in a box.
             _Section(
               child: Column(children: [
@@ -126,11 +203,6 @@ class _ProductScreenState extends State<ProductScreen> {
                 _Row(label: 'Shipping', value: 'Door to door, customs handled', onTap: () => openWeb(context, '/shipping/')),
               ]),
             ),
-            if (_p.description != null)
-              _Section(
-                title: 'Details',
-                child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.5, color: C.meInk), child: HtmlWidget(_p.description!)),
-              ),
             if (_beside.isNotEmpty)
               _Section(
                 title: 'Related categories',
@@ -226,23 +298,123 @@ class _Section extends StatelessWidget {
       );
 }
 
-/// One row: a grey label, its value, and a chevron when it opens something.
-class _Row extends StatelessWidget {
+/// One row: a grey label, its value (two lines of a long one, with More), and a chevron when it opens something.
+class _Row extends StatefulWidget {
   const _Row({required this.label, required this.value, this.onTap});
   final String label, value;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 92, child: Text(label, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: Color(0xFF999999)))),
-            Expanded(child: Text(value, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: C.meInk))),
-            if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF999999)),
+  State<_Row> createState() => _RowState();
+}
+
+class _RowState extends State<_Row> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: C.meInk);
+    final long = widget.value.length > 90;
+    return InkWell(
+      onTap: widget.onTap ?? (long ? () => setState(() => _open = !_open) : null),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 108, child: Padding(padding: const EdgeInsets.only(right: 10), child: Text(widget.label, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, height: 1.35, color: Color(0xFF999999))))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.value, maxLines: long && !_open ? 2 : null, overflow: long && !_open ? TextOverflow.ellipsis : null, style: style),
+              if (long) Text(_open ? 'Less' : 'More', style: const TextStyle(fontFamily: kMeFont, fontSize: 13, height: 1.6, fontWeight: FontWeight.w600, color: C.brandDark)),
+            ]),
+          ),
+          if (widget.onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF999999)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// An option list as Alibaba shows variations: its name with how many, then each as a tag; twelve, then the rest on
+/// a tap.
+class _Options extends StatefulWidget {
+  const _Options({required this.label, required this.options});
+  final String label;
+  final List<String> options;
+  @override
+  State<_Options> createState() => _OptionsState();
+}
+
+class _OptionsState extends State<_Options> {
+  bool _all = false;
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.options;
+    final shown = _all ? list : list.take(12).toList();
+    Widget tag(String text, {VoidCallback? onTap, bool more = false}) => GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(color: more ? Colors.white : C.tile, borderRadius: BorderRadius.circular(6), border: more ? Border.all(color: const Color(0xFFE0E0E0)) : null),
+            child: Text(text, style: TextStyle(fontFamily: kMeFont, fontSize: 13, color: more ? C.brandDark : C.meInk)),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${widget.label} (${list.length})', style: const TextStyle(fontFamily: kMeFont, fontSize: 14, color: Color(0xFF999999))),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final o in shown) tag(o),
+          if (list.length > 12 && !_all) tag('+${list.length - 12} more', more: true, onTap: () => setState(() => _all = true)),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _Cell extends StatelessWidget {
+  const _Cell(this.text, {this.head = false});
+  final String text;
+  final bool head;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(text, style: TextStyle(fontFamily: kMeFont, fontSize: 13, fontWeight: head ? FontWeight.w600 : FontWeight.w400, color: head ? C.meText : C.meInk)),
+      );
+}
+
+/// The pictures on the whole screen, black behind them: swipe between them, pinch to look closer.
+class PhotoViewer extends StatefulWidget {
+  const PhotoViewer({super.key, required this.urls, this.initial = 0});
+  final List<String> urls;
+  final int initial;
+  @override
+  State<PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<PhotoViewer> {
+  late final _pages = PageController(initialPage: widget.initial);
+  late int _at = widget.initial;
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        PageView.builder(
+          controller: _pages,
+          itemCount: widget.urls.length,
+          onPageChanged: (i) => setState(() => _at = i),
+          itemBuilder: (_, i) => InteractiveViewer(maxScale: 4, child: Center(child: NetImg(widget.urls[i], width: w, fit: BoxFit.contain))),
+        ),
+        SafeArea(
+          child: Row(children: [
+            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white), tooltip: 'Close'),
+            const Spacer(),
+            if (widget.urls.length > 1) Padding(padding: const EdgeInsets.only(right: 16), child: Text('${_at + 1} / ${widget.urls.length}', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600))),
           ]),
         ),
-      );
+      ]),
+    );
+  }
 }
 
 /// A similar product as Alibaba's "You may also like" draws one: white, the picture, the name.

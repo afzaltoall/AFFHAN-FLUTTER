@@ -118,6 +118,16 @@ String? cdnUrl(String? url, [int? width]) {
     }
     return u.replaceFirst('https://$s3', 'https://d294cbym1d7nev.cloudfront.net');
   }
+  // 1688's pictures (alicdn), in EPROLO's descriptions: its own resized copies, a tenth of the weight (310 px is
+  // 23 KB where the original is 310 KB).
+  if (width != null && u.contains('alicdn.com')) {
+    final clean = u.split('?').first;
+    final ext = RegExp(r'\.(jpe?g|png)$', caseSensitive: false).firstMatch(clean);
+    if (ext != null && !RegExp(r'\.\d+x\d+\.(jpe?g|png)$', caseSensitive: false).hasMatch(clean)) {
+      final size = width <= 310 ? 310 : (width <= 640 ? 640 : (width <= 800 ? 800 : 960));
+      return '${clean.substring(0, ext.start)}.${size}x$size${ext[0]}';
+    }
+  }
   if (width != null && (u.contains('cjdropshipping.com') || u.contains('aliyuncs.com')) && !u.contains('x-oss-process')) {
     u = '$u${u.contains('?') ? '&' : '?'}x-oss-process=image/resize,w_$width';
   }

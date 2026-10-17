@@ -304,7 +304,12 @@ class _RightPaneState extends State<_RightPane> {
       final kinds = t.$3.map((name) => byName[name.toLowerCase()]).whereType<CategoryNode>().toList();
       if (kinds.length < 3) continue;
       out
-        ..add(_ThemeBand(title: t.$1, line: t.$2, pictures: kinds.map((k) => k.displayThumbnail).whereType<String>().take(2).toList()))
+        ..add(_ThemeBand(
+          title: t.$1,
+          line: t.$2,
+          pictures: kinds.map((k) => k.displayThumbnail).whereType<String>().take(2).toList(),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ThemePage(title: t.$1, line: t.$2, kinds: kinds, index: widget.index))),
+        ))
         ..add(const SizedBox(height: 12))
         ..add(_KindGrid(kinds: kinds))
         ..add(const SizedBox(height: 20));
@@ -392,14 +397,18 @@ class _Banner extends StatelessWidget {
   }
 }
 
-/// Featured's peach band: the theme, what it holds, and two of its pictures.
+/// Featured's peach band: the theme, what it holds, and two of its pictures; it opens the theme's products.
 class _ThemeBand extends StatelessWidget {
-  const _ThemeBand({required this.title, required this.line, required this.pictures});
+  const _ThemeBand({required this.title, required this.line, required this.pictures, required this.onTap});
   final String title, line;
   final List<String> pictures;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -432,7 +441,9 @@ class _ThemeBand extends StatelessWidget {
                 ),
             ]),
           ),
+        const Icon(Icons.chevron_right_rounded, color: Color(0xFF9A3412)),
       ]),
+      ),
     );
   }
 }
@@ -580,6 +591,145 @@ class _Kind extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// A Featured theme's own page (the owner, 2026-10-16: its band should open its products): what it holds, its
+/// categories to narrow it to one, and their products, a few from each in turn, those their names say first, more as
+/// the end comes near.
+class ThemePage extends StatefulWidget {
+  const ThemePage({super.key, required this.title, required this.line, required this.kinds, required this.index});
+  final String title, line;
+  final List<CategoryNode> kinds;
+  final Map<String, CategoryNode> index;
+  @override
+  State<ThemePage> createState() => _ThemePageState();
+}
+
+class _ThemePageState extends State<ThemePage> {
+  final _scroll = ScrollController();
+  final _products = <Product>[];
+  String? _picked;
+  int _page = 0, _seq = 0;
+  bool _loading = false, _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.extentAfter < 900) _next();
+    });
+    _next();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  String _words(CategoryNode k) => categoryLabel(k.name, widget.index[k.parentId]?.name);
+
+  Future<void> _next() async {
+    if (_loading || _done) return;
+    final mine = _seq;
+    setState(() => _loading = true);
+    try {
+      final page = _page + 1;
+      final kinds = _picked == null ? widget.kinds : widget.kinds.where((k) => k.id == _picked).toList();
+      final per = _picked == null ? (24 / kinds.length).ceil() : 24;
+      final lists = await Future.wait(kinds.map((k) => Catalogue.products(categoryId: k.id, query: _words(k), page: page, limit: per).then((l) => l, onError: (Object _) => const <Product>[])));
+      if (mine != _seq || !mounted) return;
+      final got = <Product>[];
+      for (var i = 0; i < per; i++) {
+        for (final l in lists) {
+          if (i < l.length) got.add(l[i]);
+        }
+      }
+      final seen = _products.map((p) => p.id).toSet();
+      setState(() {
+        _page = page;
+        _products.addAll(got.where((p) => seen.add(p.id)));
+        if (got.isEmpty || page >= 15) _done = true;
+      });
+    } finally {
+      if (mine == _seq && mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _pick(String? id) {
+    if (id == _picked) return;
+    setState(() {
+      _seq++;
+      _picked = id;
+      _products.clear();
+      _page = 0;
+      _done = false;
+      _loading = false;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _next();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: pageBar(widget.title),
+      body: CustomScrollView(controller: _scroll, slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.line, style: const TextStyle(fontSize: 14, height: 1.4, color: C.meText)),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 34,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  ThemeChip(label: 'All', on: _picked == null, onTap: () => _pick(null)),
+                  for (final k in widget.kinds) ThemeChip(label: _words(k), on: _picked == k.id, onTap: () => _pick(k.id)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 16, crossAxisSpacing: 12, mainAxisExtent: 238),
+            delegate: SliverChildBuilderDelegate((context, i) {
+              if (i >= _products.length) return const CardSkeleton();
+              final p = _products[i];
+              return PlainProductCard(product: p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: p))));
+            }, childCount: _products.isEmpty && !_done ? 6 : _products.length),
+          ),
+        ),
+        SliverToBoxAdapter(child: _loading && _products.isNotEmpty ? const LoadingRow() : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom)),
+      ]),
+    );
+  }
+}
+
+/// A pill as Alibaba's: grey when not chosen, white with a dark ring when chosen.
+class ThemeChip extends StatelessWidget {
+  const ThemeChip({super.key, required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Material(
+          color: on ? Colors.white : const Color(0xFFF2F3F5),
+          shape: StadiumBorder(side: BorderSide(color: on ? C.meInk : Colors.transparent, width: 1.2)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: C.meInk))),
+            ),
+          ),
+        ),
+      );
 }
 
 /// A category's own page (the website's PhoneCategoryPage): the trail up to it, its name and how many products it
