@@ -678,7 +678,9 @@ class _WaysIn extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
         itemCount: ways.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        // Alibaba's row, measured from the owner's screenshot (2026-10-17) and scaled to this screen: cards of one width,
+        // 139 by 48, five apart; the picture about 25 across where it is drawn; the name in two lines of 11.
+        separatorBuilder: (_, _) => const SizedBox(width: 5),
         itemBuilder: (context, i) {
           final w = ways[i];
           return Material(
@@ -688,12 +690,12 @@ class _WaysIn extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               onTap: w.$3,
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image.asset('assets/ways-in/${w.$2}.webp', width: 30, height: 30),
-                  const SizedBox(width: 8),
-                  Flexible(child: Text(w.$1, maxLines: 2, style: const TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: Color(0xFF222222)))),
+                width: 139,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                child: Row(children: [
+                  Image.asset('assets/ways-in/${w.$2}.webp', width: 36, height: 36),
+                  const SizedBox(width: 3),
+                  Expanded(child: Text(w.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: Color(0xFF222222)))),
                 ]),
               ),
             ),
