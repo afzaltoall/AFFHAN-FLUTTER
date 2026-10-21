@@ -682,12 +682,18 @@ class _ModesHeader extends SliverPersistentHeaderDelegate {
   final _Mode mode;
   final ValueChanged<_Mode> onPick;
 
-  static const _labels = {_Mode.products: 'Products', _Mode.inspirations: 'Inspirations'};
+  // Each with its picture before it, as Alibaba's pills (the owner's glossy heart and glowing bulb, 2026-10-21), at
+  // Alibaba's measures on this phone: pills 28 high, pictures 13, five to the word, the words 13 (14.5 had read as big),
+  // the chosen one medium in a dark ring.
+  static const _labels = {
+    _Mode.products: ('Products', 'assets/images/pill-products.webp'),
+    _Mode.inspirations: ('Inspirations', 'assets/images/pill-inspirations.webp'),
+  };
 
   @override
-  double get minExtent => 50;
+  double get minExtent => 46;
   @override
-  double get maxExtent => 50;
+  double get maxExtent => 46;
   @override
   bool shouldRebuild(_ModesHeader old) => old.mode != mode;
 
@@ -709,8 +715,12 @@ class _ModesHeader extends SliverPersistentHeaderDelegate {
                   customBorder: const StadiumBorder(),
                   onTap: () => onPick(m),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(child: Text(_labels[m]!, style: TextStyle(fontSize: 14.5, fontWeight: m == mode ? FontWeight.w600 : FontWeight.w400, color: const Color(0xFF222222)))),
+                    padding: const EdgeInsets.fromLTRB(13, 0, 13, 0),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset(_labels[m]!.$2, width: 13, height: 13, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                      const SizedBox(width: 5),
+                      Text(_labels[m]!.$1, style: TextStyle(fontSize: 13, fontWeight: m == mode ? FontWeight.w500 : FontWeight.w400, color: const Color(0xFF222222))),
+                    ]),
                   ),
                 ),
               ),
