@@ -633,13 +633,14 @@ class _TileItem {
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.items});
   final List<_TileItem> items;
-  // Alibaba's tiles, measured against ours on this phone (2026-10-21): about 112 wide, five apart, the picture 96, the
-  // name under it in 11 medium (13 had read as big), two lines at most.
-  static const _width = 112.0, _picture = 96.0;
-  static const _caption = TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w500, color: Color(0xFF222222));
+  // Alibaba's tiles, measured against ours on this phone (2026-10-21; the crops' scale, 1.079 px a point, from the bottom
+  // tabs' spacing): about 106 wide, five apart, the picture 92, the name under it in 11 semibold (13 had read as big),
+  // two lines at most.
+  static const _width = 106.0, _picture = 92.0;
+  static const _caption = TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, color: Color(0xFF222222));
 
   /// Its height at the reader's text size: the row's top gap, the picture, the caption's two lines.
-  static double heightFor(BuildContext context) => 12 + 8 + _picture + 7 + MediaQuery.textScalerOf(context).scale(11) * 1.2 * 2 + 10;
+  static double heightFor(BuildContext context) => 12 + 7 + _picture + 7 + MediaQuery.textScalerOf(context).scale(11) * 1.2 * 2 + 10;
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -660,7 +661,7 @@ class _Tiles extends StatelessWidget {
               child: SizedBox(
                 width: _width,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
                   child: Column(children: [
                     SizedBox(width: _picture, height: _picture, child: NetImg(t.image, width: _picture, radius: 6)),
                     const SizedBox(height: 7),
