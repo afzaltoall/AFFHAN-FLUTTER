@@ -686,9 +686,10 @@ class _ModesHeader extends SliverPersistentHeaderDelegate {
   // Each with its picture before it, as Alibaba's pills (the owner's glossy heart and glowing bulb, 2026-10-21), at
   // Alibaba's measures on this phone: pills 28 high, pictures 13, five to the word, the words 13 (14.5 had read as big),
   // the chosen one medium in a dark ring.
+  // The bulb (the owner's, 2026-10-21) carries its rays in its picture: in 15 its bulb is the heart's size in 13.
   static const _labels = {
-    _Mode.products: ('Products', 'assets/images/pill-products.webp'),
-    _Mode.inspirations: ('Inspirations', 'assets/images/pill-inspirations.webp'),
+    _Mode.products: ('Products', 'assets/images/pill-products.webp', 13.0),
+    _Mode.inspirations: ('Inspirations', 'assets/images/pill-inspirations.webp', 15.0),
   };
 
   @override
@@ -718,7 +719,7 @@ class _ModesHeader extends SliverPersistentHeaderDelegate {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(13, 0, 13, 0),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Image.asset(_labels[m]!.$2, width: 13, height: 13, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                      Image.asset(_labels[m]!.$2, width: _labels[m]!.$3, height: _labels[m]!.$3, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
                       const SizedBox(width: 5),
                       Text(_labels[m]!.$1, style: TextStyle(fontSize: 13, fontWeight: m == mode ? FontWeight.w500 : FontWeight.w400, color: const Color(0xFF222222))),
                     ]),
