@@ -873,8 +873,8 @@ class _CategoryPageState extends State<CategoryPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             child: Text.rich(
-              TextSpan(text: '${n.name} ', children: [TextSpan(text: '(${fmtCount(n.recursiveProductCount)})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.s500))]),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.s900, height: 1.2),
+              TextSpan(text: '${n.name} ', children: [TextSpan(text: '(${fmtCount(n.recursiveProductCount)})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF999999)))]),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF222222), height: 1.25),
             ),
           ),
         ),

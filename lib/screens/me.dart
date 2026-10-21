@@ -240,7 +240,7 @@ Future<void> _editSheet(BuildContext context, {required String title, String? no
             padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               const SheetHandle(),
-              Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: C.s900)),
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
               if (note != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(note, style: const TextStyle(fontSize: 13.5, height: 1.45, color: C.s500))),
               const SizedBox(height: 16),
               ...fields(set),

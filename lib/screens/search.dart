@@ -232,7 +232,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('BEST MATCH', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: C.brandDark)),
+                    const Text('Best match', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.brandDark)),
                     const SizedBox(height: 2),
                     Text(best.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: C.s900)),
                     const SizedBox(height: 2),
@@ -273,7 +273,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text.rich(
-                    TextSpan(text: c.name, children: [if (c.parent != null) TextSpan(text: '   IN ${c.parent!.toUpperCase()}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400))]),
+                    TextSpan(text: c.name, children: [if (c.parent != null) TextSpan(text: '  in ${c.parent!}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Color(0xFF999999)))]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.s800),
@@ -307,7 +307,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     Expanded(
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w700, color: C.s800)),
-                        if (p.category != null) Text(p.category!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400)),
+                        if (p.category != null) Text(p.category!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF999999))),
                       ]),
                     ),
                   ]),
@@ -405,7 +405,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Expanded(
                 child: Text.rich(
                   TextSpan(text: categoryLabel(n.name, _index[n.parentId]?.name), children: [
-                    if (_index[n.parentId] != null) TextSpan(text: '   IN ${_index[n.parentId]!.name.toUpperCase()}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: C.s400)),
+                    if (_index[n.parentId] != null) TextSpan(text: '  in ${_index[n.parentId]!.name}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: Color(0xFF999999))),
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -661,7 +661,7 @@ Future<void> openPhotoSearch(BuildContext context) async {
     builder: (context) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SheetHandle(),
-        const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 2), child: Text('Search by photo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
+        const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 2), child: Text('Search by photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
         const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text('A clear photo of one product works best.', style: TextStyle(fontSize: 13.5, color: C.s500))),
         ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFE8F7FA), child: Icon(Icons.photo_camera_outlined, color: C.brandDark)), title: const Text('Take a photo', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(context, ImageSource.camera)),
         ListTile(leading: const CircleAvatar(backgroundColor: Color(0xFFE8F7FA), child: Icon(Icons.photo_library_outlined, color: C.brandDark)), title: const Text('Choose from your photos', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(context, ImageSource.gallery)),

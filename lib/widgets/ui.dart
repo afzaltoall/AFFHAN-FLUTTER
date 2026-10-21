@@ -407,7 +407,7 @@ class EmptyState extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 64, height: 64, decoration: const BoxDecoration(color: C.s100, shape: BoxShape.circle), child: Icon(icon, size: 30, color: C.s500)),
           const SizedBox(height: 16),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.s900)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.s900)),
           const SizedBox(height: 6),
           Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.45, color: C.s500)),
           if (action != null) ...[

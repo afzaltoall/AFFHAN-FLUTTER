@@ -352,7 +352,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.fromLTRB(16, 16, 0, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_personal ? 'Inspired by your interests' : 'Picked for you', style: const TextStyle(fontFamily: kMeFont, fontSize: 19, fontWeight: FontWeight.w700, color: C.meInk)),
+        Text(_personal ? 'Inspired by your interests' : 'Picked for you', style: const TextStyle(fontFamily: kMeFont, fontSize: 18, fontWeight: FontWeight.w700, color: C.meInk)),
         const SizedBox(height: 10),
         SizedBox(
           height: 40,
@@ -622,7 +622,7 @@ class ProfileScreen extends StatelessWidget {
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
               child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Connected accounts', style: TextStyle(fontFamily: kMeFont, fontSize: 17, fontWeight: FontWeight.w700, color: C.meInk)),
+                Text('Connected accounts', style: TextStyle(fontFamily: kMeFont, fontSize: 16, fontWeight: FontWeight.w700, color: C.meInk)),
                 SizedBox(height: 4),
                 Text('For faster sign-in, connect your AFFHAN account to these accounts', style: TextStyle(fontFamily: kMeFont, fontSize: 13, color: C.meText)),
               ]),

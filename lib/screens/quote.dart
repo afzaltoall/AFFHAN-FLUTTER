@@ -162,7 +162,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 8, 6),
         child: Row(children: [
-          Expanded(child: Text(p == null ? 'Request for Quotation' : 'Request a Quote', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: C.s900))),
+          Expanded(child: Text(p == null ? 'Request for Quotation' : 'Request a Quote', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900))),
           IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.s500)),
         ]),
       ),
@@ -177,7 +177,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.chip.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: C.receipt)),
+                    Text(p.chip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: C.receipt)),
                     const SizedBox(height: 3),
                     Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: C.s800)),
                   ]),
@@ -395,7 +395,7 @@ class _Receipt extends StatelessWidget {
             if (product != null) ...[SizedBox(width: 64, height: 64, child: NetImg(product!.imageUrl, width: 64, radius: 12, blend: true)), const SizedBox(width: 12)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (product != null) Text(product!.chip.toUpperCase(), maxLines: 1, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: C.receipt)),
+                if (product != null) Text(product!.chip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: C.receipt)),
                 Text(product?.name ?? what, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w700, color: C.s800)),
                 const SizedBox(height: 8),
                 Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: C.s100, borderRadius: BorderRadius.circular(99)), child: Text(moq, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.s600))),

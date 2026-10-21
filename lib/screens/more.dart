@@ -209,42 +209,77 @@ class FollowAffhan extends StatelessWidget {
   }
 }
 
+// About Us, Careers and Help & Contact in the app's own way of laying out a page (Alibaba's): white bands on grey, the
+// page's title in 18 and its sections' in 16, text in 14, lists as rows ruled off from each other. The poster headings
+// in 24, the capital-letter line over them and the boxed cards had read as generated (the owner's taste, 2026-10-17).
+const _lead = TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, color: Color(0xFF222222));
+const _section = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: Color(0xFF222222));
+const _body = TextStyle(fontSize: 14, height: 1.55, color: Color(0xFF333333));
+const _rowTitle = TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w600, color: Color(0xFF222222));
+const _rowText = TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF666666));
+
+/// A white band of a page, its title if it has one.
+class _Band extends StatelessWidget {
+  const _Band({required this.children, this.title});
+  final String? title;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (title != null) ...[Text(title!, style: _section), const SizedBox(height: 6)],
+          ...children,
+        ]),
+      );
+}
+
+/// One row of a band: what it is and a line about it, a hairline under all but the last.
+class _Line extends StatelessWidget {
+  const _Line({required this.title, this.text, this.last = false, this.trailing});
+  final String title;
+  final String? text;
+  final bool last;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFEEEEEE)))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: _rowTitle),
+              if (text != null) ...[const SizedBox(height: 2), Text(text!, style: _rowText)],
+            ]),
+          ),
+          ?trailing,
+        ]),
+      );
+}
+
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: C.meBand,
       appBar: pageBar('About Us'),
-      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('AFFHAN INTERNATIONAL PVT LTD', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: C.brandDark)),
-        const SizedBox(height: 8),
-        const Text('Sourcing from China, since $kFoundedYear', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
-        const SizedBox(height: 14),
-        const Text('We find the factory, check the goods before they are packed, and move them to your door. The catalogue in this app is a guide to what we can source — not stock we hold — which is why nothing in it carries a price: every quote is built for what you ask.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
-        const SizedBox(height: 12),
-        const Text('Being in Guangzhou matters more than it sounds. It means someone can stand in the supplier\'s building and check the goods before they are packed — while a fault is still the factory\'s to fix, not yours.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
-        const SizedBox(height: 24),
-        const Text('What we do', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
-        const SizedBox(height: 10),
-        for (final s in kServices)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.check_circle_rounded, size: 20, color: C.brand)),
-              const SizedBox(width: 10),
-              Expanded(child: Text.rich(TextSpan(text: '${s.$1}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900), children: [TextSpan(text: s.$2, style: const TextStyle(fontWeight: FontWeight.w400, color: C.s600))]), style: const TextStyle(fontSize: 14.5, height: 1.5))),
-            ]),
-          ),
-        const SizedBox(height: 14),
-        const Text('Our offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
-        const SizedBox(height: 10),
-        for (final o in kOffices)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.location_on_outlined, color: C.brandDark),
-            title: Text('${o.city}, ${o.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: o.note == null ? null : Text(o.note!),
-          ),
+      body: ListView(padding: EdgeInsets.only(top: 8, bottom: 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
+        const _Band(children: [
+          Text('Sourcing from China, since $kFoundedYear', style: _lead),
+          SizedBox(height: 10),
+          Text('We find the factory, check the goods before they are packed, and move them to your door. The catalogue in this app is a guide to what we can source — not stock we hold — which is why nothing in it carries a price: every quote is built for what you ask.', style: _body),
+          SizedBox(height: 10),
+          Text('Being in Guangzhou matters more than it sounds. It means someone can stand in the supplier\'s building and check the goods before they are packed — while a fault is still the factory\'s to fix, not yours.', style: _body),
+        ]),
+        _Band(title: 'What we do', children: [
+          for (var i = 0; i < kServices.length; i++) _Line(title: kServices[i].$1, text: kServices[i].$2, last: i == kServices.length - 1),
+        ]),
+        _Band(title: 'Our offices', children: [
+          for (var i = 0; i < kOffices.length; i++) _Line(title: '${kOffices[i].city}, ${kOffices[i].country}', text: kOffices[i].note, last: i == kOffices.length - 1),
+        ]),
       ]),
     );
   }
@@ -254,24 +289,25 @@ class CareersScreen extends StatelessWidget {
   const CareersScreen({super.key});
   @override
   Widget build(BuildContext context) {
+    final services = kServices.take(4).toList();
     return Scaffold(
+      backgroundColor: C.meBand,
       appBar: pageBar('Careers'),
-      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('Find your place in the crossing', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
-        const SizedBox(height: 14),
-        const Text('Real ownership from day one. Learn the craft of sourcing, QC and freight from a team that has been shipping since 2000 — and rise as fast as your ambition. What you can do matters more than where you studied.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
-        const SizedBox(height: 22),
-        for (final s in kServices.take(4))
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: C.s50, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.s100)),
-            child: Text.rich(TextSpan(text: '${s.$1}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: C.s900), children: [TextSpan(text: s.$2, style: const TextStyle(fontWeight: FontWeight.w400, color: C.s600))]), style: const TextStyle(fontSize: 14, height: 1.5)),
-          ),
-        const SizedBox(height: 14),
-        PrimaryButton(label: 'Send us your CV', icon: Icons.mail_outline_rounded, onPressed: () => openExternal(context, 'mailto:$kContactEmail?subject=${Uri.encodeComponent('Careers at AFFHAN')}')),
-        const SizedBox(height: 10),
-        const Text('We read every application ourselves.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.s500)),
+      body: ListView(padding: EdgeInsets.only(top: 8, bottom: 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
+        const _Band(children: [
+          Text('Find your place in the crossing', style: _lead),
+          SizedBox(height: 10),
+          Text('Real ownership from day one. Learn the craft of sourcing, QC and freight from a team that has been shipping since 2000 — and rise as fast as your ambition. What you can do matters more than where you studied.', style: _body),
+        ]),
+        _Band(title: 'What we do', children: [
+          for (var i = 0; i < services.length; i++) _Line(title: services[i].$1, text: services[i].$2, last: i == services.length - 1),
+        ]),
+        _Band(children: [
+          const SizedBox(height: 2),
+          PrimaryButton(label: 'Send us your CV', icon: Icons.mail_outline_rounded, onPressed: () => openExternal(context, 'mailto:$kContactEmail?subject=${Uri.encodeComponent('Careers at AFFHAN')}')),
+          const SizedBox(height: 10),
+          const Center(child: Text('We read every application ourselves.', style: TextStyle(fontSize: 13, color: Color(0xFF666666)))),
+        ]),
       ]),
     );
   }
@@ -283,34 +319,37 @@ class ContactScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final head = kOffices.first;
     return Scaffold(
+      backgroundColor: C.meBand,
       appBar: pageBar('Help & Contact'),
-      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 32 + MediaQuery.viewPaddingOf(context).bottom), children: [
-        const Text('Talk to the sourcing team', style: TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w700, color: C.s900, letterSpacing: -0.4)),
-        const SizedBox(height: 12),
-        const Text('Tell us what you need and the quantity. We come back with a quote based on your specification — there is no price list, because what a thing costs depends on what you are asking for.', style: TextStyle(fontSize: 15, height: 1.6, color: C.s700)),
-        const SizedBox(height: 20),
-        PrimaryButton(label: 'Request a quotation', icon: Icons.request_quote_outlined, onPressed: () => showQuote(context)),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _ContactButton(icon: Icons.call_outlined, label: 'Call', onTap: () => openExternal(context, 'tel:${head.phone.replaceAll(' ', '')}'))),
-          const SizedBox(width: 10),
-          Expanded(child: _ContactButton(icon: Icons.chat_outlined, label: 'WhatsApp', onTap: () => openExternal(context, 'https://wa.me/${head.phone.replaceAll(RegExp(r'\D'), '')}'))),
-          const SizedBox(width: 10),
-          Expanded(child: _ContactButton(icon: Icons.mail_outline_rounded, label: 'Email', onTap: () => openExternal(context, 'mailto:$kContactEmail'))),
+      body: ListView(padding: EdgeInsets.only(top: 8, bottom: 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
+        _Band(children: [
+          const Text('Talk to the sourcing team', style: _lead),
+          const SizedBox(height: 10),
+          const Text('Tell us what you need and the quantity. We come back with a quote based on your specification — there is no price list, because what a thing costs depends on what you are asking for.', style: _body),
+          const SizedBox(height: 16),
+          PrimaryButton(label: 'Request a quotation', icon: Icons.request_quote_outlined, onPressed: () => showQuote(context)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _ContactButton(icon: Icons.call_outlined, label: 'Call', onTap: () => openExternal(context, 'tel:${head.phone.replaceAll(' ', '')}'))),
+            const SizedBox(width: 8),
+            Expanded(child: _ContactButton(icon: Icons.chat_outlined, label: 'WhatsApp', onTap: () => openExternal(context, 'https://wa.me/${head.phone.replaceAll(RegExp(r'\D'), '')}'))),
+            const SizedBox(width: 8),
+            Expanded(child: _ContactButton(icon: Icons.mail_outline_rounded, label: 'Email', onTap: () => openExternal(context, 'mailto:$kContactEmail'))),
+          ]),
         ]),
-        const SizedBox(height: 26),
-        const Text('Head office', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
-        const SizedBox(height: 8),
-        const Text('AFFHAN INTERNATIONAL PVT LTD\n$kHeadOfficeAddress', style: TextStyle(fontSize: 14.5, height: 1.6, color: C.s700)),
-        const SizedBox(height: 20),
-        const Text('Offices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900)),
-        for (final o in kOffices)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('${o.city}, ${o.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(o.phone),
-            trailing: IconButton(icon: const Icon(Icons.call_outlined, color: C.brandDark), onPressed: () => openExternal(context, 'tel:${o.phone.replaceAll(' ', '')}')),
-          ),
+        const _Band(title: 'Head office', children: [
+          SizedBox(height: 4),
+          Text('AFFHAN INTERNATIONAL PVT LTD\n$kHeadOfficeAddress', style: _body),
+        ]),
+        _Band(title: 'Offices', children: [
+          for (var i = 0; i < kOffices.length; i++)
+            _Line(
+              title: '${kOffices[i].city}, ${kOffices[i].country}',
+              text: kOffices[i].phone,
+              last: i == kOffices.length - 1,
+              trailing: IconButton(tooltip: 'Call', icon: const Icon(Icons.call_outlined, color: C.brandDark), onPressed: () => openExternal(context, 'tel:${kOffices[i].phone.replaceAll(' ', '')}')),
+            ),
+        ]),
       ]),
     );
   }
@@ -324,9 +363,9 @@ class _ContactButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
-      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 64), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), side: const BorderSide(color: C.s200), foregroundColor: C.s800),
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 58), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), side: const BorderSide(color: Color(0xFFE0E0E0)), foregroundColor: const Color(0xFF222222)),
       onPressed: onTap,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: C.brandDark), const SizedBox(height: 4), Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))]),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 22, color: C.brandDark), const SizedBox(height: 4), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))]),
     );
   }
 }
