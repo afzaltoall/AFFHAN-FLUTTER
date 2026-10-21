@@ -633,8 +633,13 @@ class _TileItem {
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.items});
   final List<_TileItem> items;
+  // Alibaba's tiles, measured against ours on this phone (2026-10-21): about 112 wide, five apart, the picture 96, the
+  // name under it in 11 medium (13 had read as big), two lines at most.
+  static const _width = 112.0, _picture = 96.0;
+  static const _caption = TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w500, color: Color(0xFF222222));
+
   /// Its height at the reader's text size: the row's top gap, the picture, the caption's two lines.
-  static double heightFor(BuildContext context) => 12 + 8 + 88 + 6 + MediaQuery.textScalerOf(context).scale(13) * 1.25 * 2 + 10;
+  static double heightFor(BuildContext context) => 12 + 8 + _picture + 7 + MediaQuery.textScalerOf(context).scale(11) * 1.2 * 2 + 10;
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -643,23 +648,23 @@ class _Tiles extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
         itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 5),
         itemBuilder: (context, i) {
           final t = items[i];
           return Material(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               onTap: t.onTap,
               child: SizedBox(
-                width: 104,
+                width: _width,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                   child: Column(children: [
-                    SizedBox(width: 88, height: 88, child: NetImg(t.image, width: 88, radius: 8)),
-                    const SizedBox(height: 6),
-                    Text(t.label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.25, color: Color(0xFF222222))),
+                    SizedBox(width: _picture, height: _picture, child: NetImg(t.image, width: _picture, radius: 6)),
+                    const SizedBox(height: 7),
+                    Text(t.label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _caption),
                   ]),
                 ),
               ),

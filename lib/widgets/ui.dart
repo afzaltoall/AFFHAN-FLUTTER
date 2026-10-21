@@ -70,13 +70,14 @@ class GlassProductCard extends StatelessWidget {
             Container(
               color: const Color(0xFFEEF7F9),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              child: Text(product.chip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: C.brandDeep)),
+              child: Text(product.chip, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: C.brandDeep)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              // Alibaba's product names, measured on this phone: about 12.5 (14 had read as big).
               child: SizedBox(
-                height: 37,
-                child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3, color: Color(0xFF222222))),
+                height: 33,
+                child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.3, color: Color(0xFF222222))),
               ),
             ),
             Padding(
