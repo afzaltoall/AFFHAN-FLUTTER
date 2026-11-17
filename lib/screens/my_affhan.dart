@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
+import '../core/inquiries.dart';
 import '../core/interests.dart';
 import '../core/session.dart';
 import '../data/countries.dart';
@@ -32,7 +33,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   String? _for;
   Product? _lastViewed;
   Map<String, int> _stages = {};
-  int _inquiries = 0;
+  int _inquiries = 0, _inquiryReads = 0;
   List<CategoryNode> _interests = [];
   Map<String, String> _labels = {};
   bool _personal = false;
@@ -48,6 +49,8 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
     super.initState();
     Session.I.addListener(_maybeReload);
     Interests.I.addListener(_interestsChanged);
+    SentInquiries.last.addListener(_readInquiries);
+    Shell.tab.addListener(_shown);
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
@@ -58,6 +61,8 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   void dispose() {
     Session.I.removeListener(_maybeReload);
     Interests.I.removeListener(_interestsChanged);
+    SentInquiries.last.removeListener(_readInquiries);
+    Shell.tab.removeListener(_shown);
     super.dispose();
   }
 
@@ -66,24 +71,37 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
     if (mounted) setState(() {});
   }
 
+  /// The tab opened: the inquiries' count and stages read again (a request just sent, or moved on by the team).
+  void _shown() {
+    if (Shell.tab.value == 3) _readInquiries();
+  }
+
+  /// The account's inquiries at a glance: how many, and how many at each stage. Read when the account is, when a
+  /// request is sent from the app, and whenever the tab is opened; only the latest read's answer is shown.
+  void _readInquiries() {
+    if (!Session.I.signedIn) return;
+    final read = ++_inquiryReads;
+    Api.get('/account/inquiries/').then((j) {
+      final rows = (((j as Map)['inquiries'] as List?) ?? const []).map((e) => InquiryRow.fromJson(e as Map<String, dynamic>)).toList();
+      final stages = <String, int>{};
+      for (final r in rows) {
+        stages[r.label] = (stages[r.label] ?? 0) + 1;
+      }
+      if (mounted && read == _inquiryReads) {
+        setState(() {
+          _inquiries = rows.length;
+          _stages = stages;
+        });
+      }
+    }).catchError((_) {});
+  }
+
   Future<void> _reload() async {
     _for = Session.I.user?.id;
     _lastViewed = _latest();
     _stages = {};
     _inquiries = 0;
-    if (Session.I.signedIn) {
-      Api.get('/account/inquiries/').then((j) {
-        final rows = (((j as Map)['inquiries'] as List?) ?? const []).map((e) => InquiryRow.fromJson(e as Map<String, dynamic>)).toList();
-        final stages = <String, int>{};
-        for (final r in rows) {
-          stages[r.label] = (stages[r.label] ?? 0) + 1;
-        }
-        if (mounted) setState(() {
-          _inquiries = rows.length;
-          _stages = stages;
-        });
-      }).catchError((_) {});
-    }
+    _readInquiries();
     // An account whose interests are not read yet: they arrive through _interestsChanged.
     if (Session.I.signedIn && !Interests.I.current) {
       _awaiting = true;

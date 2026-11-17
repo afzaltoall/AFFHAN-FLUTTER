@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
 import '../core/api.dart';
+import '../core/inquiries.dart';
 import '../core/session.dart';
 import '../data/countries.dart';
 import '../models.dart';
@@ -23,6 +25,14 @@ const _moq = <(int, String)>[
   (20000, '20,000 - 50,000 pcs'),
   (50000, '50,000+ pcs'),
 ];
+
+/// A request's quantity as it was chosen: its tier on the form ("20 - 50 pcs"), or the number when it is no tier's.
+String moqLabel(int quantity) {
+  for (final m in _moq) {
+    if (m.$1 == quantity) return m.$2;
+  }
+  return '${NumberFormat.decimalPattern('en_US').format(quantity)} pcs';
+}
 
 /// Inquire Now (the website's InquiryModal), or, with no product, a request for something not listed (the
 /// website's Request for Quotation): the same form, the same /api/inquiry, the same confirmation.
@@ -121,7 +131,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     setState(() => _busy = true);
     try {
       final number = _phone.text.replaceAll(RegExp(r'\D'), '');
-      await Api.post('/inquiry/', {
+      final sent = await Api.post('/inquiry/', {
         'productId': widget.product?.id,
         'productName': widget.product?.name ?? _what.text.trim(),
         'quantity': _quantity,
@@ -132,6 +142,22 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         'phone': '${_dial.dial} $number',
         'message': _message.text.trim(),
       });
+      // In My Inquiries at once, as the website will list it (a new request is Pending, "Our team will contact you
+      // shortly."), under the id it was given, so the list read again right after finds the same row.
+      final id = sent is Map ? sent['id'] : null;
+      final typed = _message.text.trim();
+      SentInquiries.last.value = InquiryRow(
+        id: 'WEBSITE-${id ?? DateTime.now().microsecondsSinceEpoch}',
+        productId: widget.product?.id,
+        productName: widget.product?.name ?? _what.text.trim(),
+        productImage: widget.product?.imageUrl,
+        quantity: _quantity,
+        status: 'PENDING',
+        label: 'Pending',
+        message: 'Our team will contact you shortly.',
+        customerNote: typed.isEmpty ? null : typed,
+        createdAt: DateTime.now(),
+      );
       if (mounted) setState(() => _sentName = _name.text.trim());
     } on ApiException catch (e) {
       if (mounted) setState(() => _note = e.status == 401 ? 'Your sign-in has ended. Sign in again to send it.' : e.message);
@@ -221,6 +247,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                 keyboardType: TextInputType.phone,
                 autofillHints: const [AutofillHints.telephoneNumberNational],
                 onChanged: (_) => setState(() {}),
+                onTapOutside: closeKeyboard,
                 style: const TextStyle(fontSize: 15),
                 decoration: inputDecoration(hint: '9876543210', error: _tried && !_phoneOk ? 'Enter a valid mobile number for ${_dial.name}.' : null),
               ),
@@ -230,12 +257,15 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           Field(label: 'Message / Requirements', controller: _message, lines: 3, hint: 'Any specific requirements, target price, or shipping preference?', capital: TextCapitalization.sentences),
           const SizedBox(height: 8),
           // Alibaba's quick questions on its inquiry form: a tap adds one to the message (they had been buttons on
-          // the product page, which the owner found read as generated, 2026-10-16).
-          ListenableBuilder(
-            listenable: _message,
-            builder: (context, _) => Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final q in _quickQuestions) _Quick(label: q.$1, on: _message.text.contains(q.$2), onTap: () => _addQuestion(q.$2)),
-            ]),
+          // the product page, which the owner found read as generated, 2026-10-16). Part of the message's field, so
+          // a tap on one while typing keeps the keyboard up.
+          TextFieldTapRegion(
+            child: ListenableBuilder(
+              listenable: _message,
+              builder: (context, _) => Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final q in _quickQuestions) _Quick(label: q.$1, on: _message.text.contains(q.$2), onTap: () => _addQuestion(q.$2)),
+              ]),
+            ),
           ),
           if (_note != null) ...[
             const SizedBox(height: 14),
@@ -349,7 +379,7 @@ class _CountrySheetState extends State<_CountrySheet> {
         const SheetHandle(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(autofocus: true, onChanged: (v) => setState(() => _q = v.trim()), decoration: inputDecoration(hint: 'Search country or code').copyWith(prefixIcon: const Icon(Icons.search_rounded))),
+          child: TextField(autofocus: true, onChanged: (v) => setState(() => _q = v.trim()), onTapOutside: closeKeyboard, decoration: inputDecoration(hint: 'Search country or code').copyWith(prefixIcon: const Icon(Icons.search_rounded))),
         ),
         Expanded(
           child: ListView.builder(

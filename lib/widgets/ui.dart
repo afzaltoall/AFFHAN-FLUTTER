@@ -242,6 +242,12 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
+/// Every text field's touch elsewhere (onTapOutside): it lets go and the keyboard closes (the owner, 2026-11-17: "if
+/// I select somewhere else that keyboard has to go"), as a browser does, which Flutter does by itself only on the
+/// web and desktop. Other text fields count as inside, so going from one field of a form to the next keeps the
+/// keyboard up; so does anything wrapped in a TextFieldTapRegion (a field's clear button, say).
+void closeKeyboard(PointerDownEvent _) => FocusManager.instance.primaryFocus?.unfocus();
+
 /// A labelled field as the website's forms draw them.
 class Field extends StatelessWidget {
   const Field({super.key, required this.label, required this.controller, this.hint, this.required = false, this.keyboard, this.obscure = false, this.lines = 1, this.error, this.action, this.autofill, this.suffix, this.capital = TextCapitalization.none});
@@ -270,6 +276,7 @@ class Field extends StatelessWidget {
         textInputAction: action,
         autofillHints: autofill,
         textCapitalization: capital,
+        onTapOutside: closeKeyboard,
         style: const TextStyle(fontSize: 15, color: C.s900),
         decoration: inputDecoration(hint: hint, error: error, suffix: suffix),
       ),

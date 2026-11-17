@@ -125,16 +125,20 @@ class _SearchScreenState extends State<SearchScreen> {
                 },
                 onTap: () => setState(() => _query = null),
                 onSubmitted: _go,
+                onTapOutside: closeKeyboard,
                 style: const TextStyle(fontSize: 15),
                 decoration: const InputDecoration(border: InputBorder.none, isDense: true, hintText: 'Search products', hintStyle: TextStyle(color: C.s400)),
               ),
             ),
+            // Cleared to type again: part of the field, so the keyboard stays.
             if (_q.text.isNotEmpty)
-              IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() {
-                    _q.clear();
-                    _assist = null;
-                    _query = null;
-                  }), icon: const Icon(Icons.cancel_rounded, size: 18, color: C.s400)),
+              TextFieldTapRegion(
+                child: IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() {
+                      _q.clear();
+                      _assist = null;
+                      _query = null;
+                    }), icon: const Icon(Icons.cancel_rounded, size: 18, color: C.s400)),
+              ),
             IconButton(visualDensity: VisualDensity.compact, onPressed: () => openPhotoSearch(context), icon: const Icon(Icons.photo_camera_outlined, size: 19, color: C.s600), tooltip: 'Search by photo'),
             Material(
               color: C.brandDark,
@@ -202,14 +206,17 @@ class _SearchScreenState extends State<SearchScreen> {
               const Icon(Icons.search_rounded, size: 18, color: C.s400),
               const SizedBox(width: 12),
               Expanded(child: _completion(c, typed)),
-              InkResponse(
-                radius: 20,
-                onTap: () {
-                  _q.text = '$c ';
-                  _q.selection = TextSelection.collapsed(offset: _q.text.length);
-                  _suggest(_q.text);
-                },
-                child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.north_west_rounded, size: 17, color: C.s400)),
+              // Into the box to go on typing: part of the field, so the keyboard stays.
+              TextFieldTapRegion(
+                child: InkResponse(
+                  radius: 20,
+                  onTap: () {
+                    _q.text = '$c ';
+                    _q.selection = TextSelection.collapsed(offset: _q.text.length);
+                    _suggest(_q.text);
+                  },
+                  child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.north_west_rounded, size: 17, color: C.s400)),
+                ),
               ),
             ]),
           ),
@@ -442,36 +449,16 @@ class _SearchScreenState extends State<SearchScreen> {
     return Text.rich(TextSpan(children: spans), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15));
   }
 
+  /// Before anything is typed, as Alibaba's search: the last searches, then the popular categories. Search by photo is
+  /// the camera in the bar above, where Alibaba and the website keep it (a card here, a tinted box with a promise
+  /// under it, read as generated: the owner, 2026-11-17).
   Widget _idle() {
     return ListView(padding: EdgeInsets.only(bottom: 24 + MediaQuery.viewPaddingOf(context).bottom), children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => openPhotoSearch(context),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: const LinearGradient(colors: [Color(0xFFE8F7FA), Color(0xFFF3FBF9)]), border: Border.all(color: const Color(0x3327A8C4))),
-            child: const Row(children: [
-              CircleAvatar(radius: 22, backgroundColor: C.brandDark, child: Icon(Icons.photo_camera_outlined, color: Colors.white)),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Search by photo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900)),
-                  SizedBox(height: 2),
-                  Text('Snap a product, and we find it in our catalogue.', style: TextStyle(fontSize: 13, color: C.s600)),
-                ]),
-              ),
-              Icon(Icons.chevron_right_rounded, color: C.brandDark),
-            ]),
-          ),
-        ),
-      ),
       if (_recent.isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
           child: Row(children: [
-            const Expanded(child: Text('Recent searches', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.s900))),
+            const Expanded(child: Text('Recent searches', style: _sectionTitle)),
             TextButton(onPressed: () async {
               (await SharedPreferences.getInstance()).remove('recent_searches');
               setState(() => _recent = []);
@@ -486,17 +473,26 @@ class _SearchScreenState extends State<SearchScreen> {
       if (_popular.isNotEmpty) ...[
         const _Head('Popular categories'),
         for (final h in _popular.take(10))
-          ListTile(leading: ClipOval(child: SizedBox(width: 38, height: 38, child: NetImg(h.image, width: 38))), title: Text(h.name), trailing: const Icon(Icons.chevron_right_rounded, color: C.s400), onTap: () => _openCategory(h.id)),
+          ListTile(
+            leading: ClipOval(child: SizedBox(width: 38, height: 38, child: NetImg(h.image, width: 38))),
+            title: Text(h.name, style: const TextStyle(fontFamily: kMeFont, fontSize: 14, color: C.meInk)),
+            trailing: const Icon(Icons.chevron_right_rounded, color: C.s400),
+            onTap: () => _openCategory(h.id),
+          ),
       ],
     ]);
   }
 }
 
+/// A section's title on the search page, as the app's other section titles (16, bold, the app's ink): never the small
+/// grey spaced label it was, which read as generated beside "Recent searches" in a style of its own.
+const _sectionTitle = TextStyle(fontFamily: kMeFont, fontSize: 16, fontWeight: FontWeight.w700, color: C.meInk);
+
 class _Head extends StatelessWidget {
   const _Head(this.text);
   final String text;
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: C.s500)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 8), child: Text(text, style: _sectionTitle));
 }
 
 /// A tag in the "We read this as" line.

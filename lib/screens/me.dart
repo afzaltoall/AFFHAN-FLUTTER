@@ -372,7 +372,7 @@ Future<void> editPhone(BuildContext context, {bool firstTime = false}) {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: TextField(controller: number, keyboardType: TextInputType.phone, autofocus: true, decoration: inputDecoration(hint: '9876543210'))),
+          Expanded(child: TextField(controller: number, keyboardType: TextInputType.phone, autofocus: true, onTapOutside: closeKeyboard, decoration: inputDecoration(hint: '9876543210'))),
         ]),
       ], save: () {
     final digits = number.text.replaceAll(RegExp(r'\D'), '');
