@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api.dart';
+import '../core/inquiries.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -14,6 +15,9 @@ import 'quote.dart';
 /// details of it the user is ordering"): where it stands, with the team's message; the product, which opens its page;
 /// and what was asked for: how many, when, and the customer's own words. Laid out as the product page is, Alibaba's
 /// way: white bands on grey, a grey label with its value in a row. Only what /api/account/inquiries/ gives.
+///
+/// Live while open: it shows the request as the app's one list (InquiryBook) has it now, read every 30 s and when the
+/// app comes back to the front, so a status the office sets shows here without going back.
 class InquiryScreen extends StatefulWidget {
   const InquiryScreen({super.key, required this.row});
   final InquiryRow row;
@@ -22,6 +26,8 @@ class InquiryScreen extends StatefulWidget {
 }
 
 class _InquiryScreenState extends State<InquiryScreen> {
+  final _book = InquiryBook.I;
+
   /// The product as the catalogue has it now (its category); null while it is read. `_gone` when the catalogue no
   /// longer has it: the inquiry keeps its own copy of the name and picture, and there is no page to open.
   Product? _product;
@@ -30,6 +36,8 @@ class _InquiryScreenState extends State<InquiryScreen> {
   @override
   void initState() {
     super.initState();
+    _book.addListener(_changed);
+    _book.watch();
     final id = widget.row.productId;
     if (id != null) {
       Catalogue.product(id).then((p) {
@@ -40,14 +48,24 @@ class _InquiryScreenState extends State<InquiryScreen> {
     }
   }
 
-  void _openProduct() {
-    final r = widget.row;
+  @override
+  void dispose() {
+    _book.removeListener(_changed);
+    _book.unwatch();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _openProduct(InquiryRow r) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => ProductScreen(product: _product ?? Product(id: r.productId!, name: r.productName, imageUrl: r.productImage))));
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.row;
+    final r = _book.byId(widget.row.id) ?? widget.row;
     final canOpen = r.productId != null && !_gone;
     final category = _product?.category;
     return Scaffold(
@@ -58,7 +76,7 @@ class _InquiryScreenState extends State<InquiryScreen> {
         _Band(
           title: 'Product',
           child: InkWell(
-            onTap: canOpen ? _openProduct : null,
+            onTap: canOpen ? () => _openProduct(r) : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -109,17 +127,18 @@ class _InquiryScreenState extends State<InquiryScreen> {
 
 const _grey = Color(0xFF999999);
 
-/// The stages the office records, as the website's My Inquiries tracks them (page.tsx STAGES): no more, since an
-/// inquiry ends in a conversation, not a parcel.
+/// The steps the office works a request through, the same on the website's My Inquiries: Received when it is sent;
+/// Checked once the team has looked at it and will call; Confirmed after the call. Closed takes the last place when it
+/// did not go ahead. No more: an inquiry ends in a conversation, not a parcel.
 const _stages = <(String, String)>[
   ('PENDING', 'Received'),
-  ('CHECKED', 'Reviewed'),
-  ('IN_PROGRESS', 'Sourcing'),
+  ('CHECKED', 'Checked'),
+  ('CONFIRMED', 'Confirmed'),
 ];
 
-/// Where the inquiry stands: its status, the team's message, when it last moved, and the three stages, the reached
-/// ones in the brand's teal, where it is in its dark teal. A message the team wrote itself (CUSTOM) is off the fixed
-/// path, so it stands alone, as on the website.
+/// Where the inquiry stands: its status, the team's message, when it last moved, and the three steps, the reached ones
+/// in the brand's teal, where it is in its dark teal (Closed in grey). A message the team wrote itself (CUSTOM) is off
+/// the fixed path, so it stands alone, as on the website.
 class _Status extends StatelessWidget {
   const _Status({required this.row});
   final InquiryRow row;
@@ -127,7 +146,10 @@ class _Status extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final custom = row.status == 'CUSTOM';
-    final at = _stages.indexWhere((s) => s.$1 == row.status);
+    final closed = row.status == 'CLOSED';
+    // The old In Progress (a website not yet updated may still send it) is told as Checked.
+    final status = row.status == 'IN_PROGRESS' ? 'CHECKED' : row.status;
+    final at = closed ? _stages.length - 1 : _stages.indexWhere((s) => s.$1 == status);
     final moved = row.statusChangedAt;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(custom ? 'An update from our team' : row.label, style: const TextStyle(fontFamily: kMeFont, fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, color: Color(0xFF222222))),
@@ -157,9 +179,9 @@ class _Status extends StatelessWidget {
                         height: i == at ? 14 : 10,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: i == at ? C.brandDark : (i < at ? C.brand : Colors.white),
+                          color: i == at ? (closed ? C.s400 : C.brandDark) : (i < at ? C.brand : Colors.white),
                           border: i > at ? Border.all(color: C.s300, width: 1.5) : null,
-                          boxShadow: i == at ? [BoxShadow(color: C.brand.withValues(alpha: 0.25), spreadRadius: 4)] : null,
+                          boxShadow: i == at && !closed ? [BoxShadow(color: C.brand.withValues(alpha: 0.25), spreadRadius: 4)] : null,
                         ),
                       ),
                     ),
@@ -167,10 +189,29 @@ class _Status extends StatelessWidget {
                   Expanded(child: Container(height: 2, color: i == _stages.length - 1 ? Colors.transparent : (i < at ? C.brand : C.s200))),
                 ]),
                 const SizedBox(height: 8),
-                Text(_stages[i].$2, style: TextStyle(fontFamily: kMeFont, fontSize: 12, fontWeight: i == at ? FontWeight.w700 : FontWeight.w500, color: i <= at ? C.meInk : _grey)),
+                Text(closed && i == at ? 'Closed' : _stages[i].$2, style: TextStyle(fontFamily: kMeFont, fontSize: 12, fontWeight: i == at ? FontWeight.w700 : FontWeight.w500, color: i <= at ? C.meInk : _grey)),
               ]),
             ),
         ]),
+      ],
+      // A request that did not go ahead still leaves a way back.
+      if (closed) ...[
+        const SizedBox(height: 16),
+        const Text('You can send a new request any time.', style: TextStyle(fontFamily: kMeFont, fontSize: 13.5, color: C.meInk)),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              side: const BorderSide(color: C.s200),
+              foregroundColor: C.brandDark,
+              textStyle: const TextStyle(fontFamily: kMeFont, fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => showQuote(context),
+            child: const Text('Request a quotation'),
+          ),
+        ),
       ],
     ]);
   }

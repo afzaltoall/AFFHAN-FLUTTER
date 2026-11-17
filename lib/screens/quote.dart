@@ -142,22 +142,22 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         'phone': '${_dial.dial} $number',
         'message': _message.text.trim(),
       });
-      // In My Inquiries at once, as the website will list it (a new request is Pending, "Our team will contact you
-      // shortly."), under the id it was given, so the list read again right after finds the same row.
+      // In My Inquiries at once, as the website lists a new one (Received, "We have your request."), under the id it
+      // was given, so the list read again right after finds the same row.
       final id = sent is Map ? sent['id'] : null;
       final typed = _message.text.trim();
-      SentInquiries.last.value = InquiryRow(
+      InquiryBook.I.sent(InquiryRow(
         id: 'WEBSITE-${id ?? DateTime.now().microsecondsSinceEpoch}',
         productId: widget.product?.id,
         productName: widget.product?.name ?? _what.text.trim(),
         productImage: widget.product?.imageUrl,
         quantity: _quantity,
         status: 'PENDING',
-        label: 'Pending',
-        message: 'Our team will contact you shortly.',
+        label: 'Received',
+        message: 'We have your request.',
         customerNote: typed.isEmpty ? null : typed,
         createdAt: DateTime.now(),
-      );
+      ));
       if (mounted) setState(() => _sentName = _name.text.trim());
     } on ApiException catch (e) {
       if (mounted) setState(() => _note = e.status == 401 ? 'Your sign-in has ended. Sign in again to send it.' : e.message);

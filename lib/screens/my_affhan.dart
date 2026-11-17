@@ -32,8 +32,7 @@ class MyAffhanScreen extends StatefulWidget {
 class _MyAffhanScreenState extends State<MyAffhanScreen> {
   String? _for;
   Product? _lastViewed;
-  Map<String, int> _stages = {};
-  int _inquiries = 0, _inquiryReads = 0;
+  bool _watchingInquiries = false;
   List<CategoryNode> _interests = [];
   Map<String, String> _labels = {};
   bool _personal = false;
@@ -49,11 +48,12 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
     super.initState();
     Session.I.addListener(_maybeReload);
     Interests.I.addListener(_interestsChanged);
-    SentInquiries.last.addListener(_readInquiries);
+    InquiryBook.I.addListener(_inquiriesChanged);
     Shell.tab.addListener(_shown);
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
+    _shown();
     _reload();
   }
 
@@ -61,8 +61,9 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   void dispose() {
     Session.I.removeListener(_maybeReload);
     Interests.I.removeListener(_interestsChanged);
-    SentInquiries.last.removeListener(_readInquiries);
+    InquiryBook.I.removeListener(_inquiriesChanged);
     Shell.tab.removeListener(_shown);
+    if (_watchingInquiries) InquiryBook.I.unwatch();
     super.dispose();
   }
 
@@ -71,37 +72,22 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
     if (mounted) setState(() {});
   }
 
-  /// The tab opened: the inquiries' count and stages read again (a request just sent, or moved on by the team).
-  void _shown() {
-    if (Shell.tab.value == 3) _readInquiries();
+  void _inquiriesChanged() {
+    if (mounted) setState(() {});
   }
 
-  /// The account's inquiries at a glance: how many, and how many at each stage. Read when the account is, when a
-  /// request is sent from the app, and whenever the tab is opened; only the latest read's answer is shown.
-  void _readInquiries() {
-    if (!Session.I.signedIn) return;
-    final read = ++_inquiryReads;
-    Api.get('/account/inquiries/').then((j) {
-      final rows = (((j as Map)['inquiries'] as List?) ?? const []).map((e) => InquiryRow.fromJson(e as Map<String, dynamic>)).toList();
-      final stages = <String, int>{};
-      for (final r in rows) {
-        stages[r.label] = (stages[r.label] ?? 0) + 1;
-      }
-      if (mounted && read == _inquiryReads) {
-        setState(() {
-          _inquiries = rows.length;
-          _stages = stages;
-        });
-      }
-    }).catchError((_) {});
+  /// The tab in view: the account's inquiries kept live (the app's one list, InquiryBook), so the counts follow what
+  /// the office does; out of view, left as they are.
+  void _shown() {
+    final inView = Shell.tab.value == 3;
+    if (inView == _watchingInquiries) return;
+    _watchingInquiries = inView;
+    inView ? InquiryBook.I.watch() : InquiryBook.I.unwatch();
   }
 
   Future<void> _reload() async {
     _for = Session.I.user?.id;
     _lastViewed = _latest();
-    _stages = {};
-    _inquiries = 0;
-    _readInquiries();
     // An account whose interests are not read yet: they arrive through _interestsChanged.
     if (Session.I.signedIn && !Interests.I.current) {
       _awaiting = true;
@@ -306,12 +292,22 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
     );
   }
 
+  /// The account's requests at each step, in the steps' own order (as My Inquiries and the website show them): the old
+  /// In Progress counts as Checked; the team's own messages are in View all.
+  static const _steps = <(String, String)>[('PENDING', 'Received'), ('CHECKED', 'Checked'), ('CONFIRMED', 'Confirmed'), ('CLOSED', 'Closed')];
+
   Widget _inquiriesCard() {
+    final rows = InquiryBook.I.rows ?? const <InquiryRow>[];
+    final counts = <String, int>{};
+    for (final r in rows) {
+      final s = r.status == 'IN_PROGRESS' ? 'CHECKED' : r.status;
+      counts[s] = (counts[s] ?? 0) + 1;
+    }
     return _Section(
       title: 'My Inquiries',
       action: 'View all',
       onAction: () => Shell.go(2),
-      child: _inquiries == 0
+      child: rows.isEmpty
           ? InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => showQuote(context),
@@ -330,14 +326,14 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
               ),
             )
           : Row(children: [
-              for (final e in _stages.entries.take(4))
+              for (final s in _steps)
                 Expanded(
                   child: InkWell(
                     onTap: () => Shell.go(2),
                     child: Column(children: [
-                      Text('${e.value}', style: const TextStyle(fontFamily: kMeFont, fontSize: 20, fontWeight: FontWeight.w700, color: C.meInk)),
+                      Text('${counts[s.$1] ?? 0}', style: const TextStyle(fontFamily: kMeFont, fontSize: 20, fontWeight: FontWeight.w700, color: C.meInk)),
                       const SizedBox(height: 2),
-                      Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12, color: C.meText)),
+                      Text(s.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: kMeFont, fontSize: 12, color: C.meText)),
                     ]),
                   ),
                 ),
