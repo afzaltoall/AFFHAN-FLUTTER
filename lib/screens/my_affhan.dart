@@ -541,7 +541,7 @@ Future<void> showAccounts(BuildContext context) {
           padding: const EdgeInsets.fromLTRB(20, 0, 8, 6),
           child: Row(children: [
             const Expanded(child: Text('Switch account', textAlign: TextAlign.center, style: TextStyle(fontFamily: kMeFont, fontSize: 18, fontWeight: FontWeight.w700, color: C.meInk))),
-            IconButton(onPressed: () => Navigator.pop(sheet), icon: const Icon(Icons.close_rounded)),
+            IconButton(onPressed: () => Navigator.pop(sheet), icon: const Icon(Icons.close_rounded), tooltip: 'Close'),
           ]),
         ),
         for (final a in Session.I.accounts)

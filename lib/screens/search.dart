@@ -133,7 +133,7 @@ class _SearchScreenState extends State<SearchScreen> {
             // Cleared to type again: part of the field, so the keyboard stays.
             if (_q.text.isNotEmpty)
               TextFieldTapRegion(
-                child: IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() {
+                child: IconButton(tooltip: 'Clear', visualDensity: VisualDensity.compact, onPressed: () => setState(() {
                       _q.clear();
                       _assist = null;
                       _query = null;

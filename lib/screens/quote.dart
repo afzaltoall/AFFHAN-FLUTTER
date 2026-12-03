@@ -189,7 +189,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         padding: const EdgeInsets.fromLTRB(18, 0, 8, 6),
         child: Row(children: [
           Expanded(child: Text(p == null ? 'Request for Quotation' : 'Request a Quote', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.s900))),
-          IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.s500)),
+          IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.s500), tooltip: 'Close'),
         ]),
       ),
       Flexible(

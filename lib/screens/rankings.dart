@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api.dart';
 import '../core/session.dart';
@@ -180,7 +181,17 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
     final ts = MediaQuery.textScalerOf(context);
     final tile = (w - 8 * 2 - 8) / 2;
     final extent = tile + 8 + ts.scale(14) * 1.3 * 2 + 6 + ts.scale(12.5) * 1.3 + 10 + 8;
-    return Scaffold(
+    // The header is dark teal: the phone's clock and icons over it in white. The app's style (main.dart) draws them dark
+    // for its white screens, and here they had all but disappeared into the header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
       backgroundColor: _panel,
       body: AffhanRefresh(
         onRefresh: () => _reset(),
@@ -222,6 +233,7 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
                     : SizedBox(height: 24 + MediaQuery.viewPaddingOf(context).bottom),
           ),
         ]),
+      ),
       ),
     );
   }

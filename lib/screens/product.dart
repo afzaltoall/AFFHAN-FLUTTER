@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api.dart';
 import '../core/description.dart';
@@ -397,7 +398,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    return Scaffold(
+    // On black, the phone's clock and icons in white (the app's white screens draw them dark).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark, systemNavigationBarColor: Colors.black, systemNavigationBarIconBrightness: Brightness.light),
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: Stack(children: [
         PageView.builder(
@@ -414,6 +418,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           ]),
         ),
       ]),
+      ),
     );
   }
 }

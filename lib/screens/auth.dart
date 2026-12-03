@@ -133,7 +133,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 autofill: [_create ? AutofillHints.newPassword : AutofillHints.password],
                 action: TextInputAction.done,
                 hint: _create ? 'At least 8 characters' : null,
-                suffix: IconButton(onPressed: () => setState(() => _hide = !_hide), icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: C.s500)),
+                suffix: IconButton(tooltip: _hide ? 'Show password' : 'Hide password', onPressed: () => setState(() => _hide = !_hide), icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: C.s500)),
               ),
             ]),
           ),
