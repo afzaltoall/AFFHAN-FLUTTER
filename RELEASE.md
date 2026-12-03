@@ -1,0 +1,48 @@
+# Releasing the AFFHAN app on Google Play
+
+## The order, every time
+
+1. **The website first.** The app calls routes that live on affhan.com: the policies (`/api/mobile/legal/`), Delete account (`/api/account/delete/`), sign-up with first and last name (`/api/mobile/auth/register/`). An app uploaded before the website that answers it shows "Could not open the Privacy Policy" and cannot delete an account.
+2. **Raise the version** in `pubspec.yaml`: `version: 2.0.1+20001`. The build number is 10000 × major + 100 × minor + patch, and Google Play refuses any upload whose number is not higher than the last.
+3. **Build the bundle**, pointed at the live site:
+
+   ```
+   flutter build appbundle --release --dart-define=API_BASE_URL=https://affhan.com/api
+   ```
+
+   It is `build/app/outputs/bundle/release/app-release.aab`. `API_BASE_URL` is fixed when the app is built: a bundle built with a test or office address stays broken for everyone who installs it.
+4. **Check it before uploading:**
+   - signed with the upload key: `keytool -printcert -jarfile app-release.aab` shows SHA-256 `96:CE:89:A7:A6:CF:C5:25:96:EC:C0:05:EC:3E:8A:8A:79:99:08:3A:C7:6A:99:F8:01:4A:72:1F:DF:77:3C:FA`;
+   - the right address: `https://affhan.com/api` is inside `base/lib/arm64-v8a/libapp.so`, and no `192.168.` or `10.0.2.2`.
+5. **Upload to Internal testing first**, install it from Play on a phone, try sign-in (email and Google), a quote request form, the policies, Shipping and Delete account's screen, then promote it to Production.
+
+## The upload key
+
+- **Where:** `C:\Users\ROG\AFFHAN-release-keys\affhan-upload.jks`. Its password is in `android/key.properties`, with a copy as `key.properties.backup` beside the key. Neither is ever committed (`android/.gitignore`).
+- **Back it up**: the key file and the password, somewhere off this computer (a password manager and an offline copy). With Play App Signing, Google keeps the key that signs the app on phones. The upload key only proves an upload is yours, so if it is lost, Play Console → Setup → App signing → "Request upload key reset" replaces it. The reset takes a few days, and no updates can be uploaded meanwhile.
+- **Its fingerprints:** SHA-1 `8E:54:AA:E2:0E:9D:46:5E:74:EF:F9:D1:23:BB:A4:9F:66:9F:72:F5` and SHA-256 `96:CE:89:A7:A6:CF:C5:25:96:EC:C0:05:EC:3E:8A:8A:79:99:08:3A:C7:6A:99:F8:01:4A:72:1F:DF:77:3C:FA`. `upload_certificate.pem` beside the key is its certificate, which an upload key reset asks for.
+- `flutter build appbundle` refuses to build without `key.properties`, so a debug-signed bundle can never be uploaded. `flutter build apk --release` without it signs with the debug key, which only installs over a debug-signed test build.
+
+## Google sign-in
+
+Google matches the app by its package (`com.affhan.app`) and the SHA-1 of the key that signed it, in the Google Cloud project **Affhan-App** (677184552842) → APIs & Services → Credentials → OAuth 2.0 Client IDs (type Android). Every key that signs an installed copy needs its SHA-1 there:
+
+| Key | SHA-1 | Signs |
+|---|---|---|
+| Play's app signing key | Play Console → Setup → App signing (shown after the first upload) | every copy installed from Google Play |
+| The upload key | `8E:54:AA:E2:0E:9D:46:5E:74:EF:F9:D1:23:BB:A4:9F:66:9F:72:F5` | release builds installed from this PC |
+| This PC's debug key | already registered | debug and test builds |
+
+Without the Play key's SHA-1, Google sign-in fails for everyone who installs from Play (status 10, `DEVELOPER_ERROR`), while email sign-in still works. `serverClientId` in `lib/core/session.dart` stays the **Web** client ID: it is the audience the website checks, never the Android client's ID.
+
+## Test builds
+
+- **Against a local test server** (the website's production build on :3100 with its throwaway database): `flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3100/api` on the emulator. The debug build's network rule (`android/app/src/debug/res/xml/network_security_config.xml`) allows plain HTTP only to `10.0.2.2`, `localhost` and the office PC. A release build allows HTTPS only.
+- **Never point a build at a test server on someone's own phone:** the app signs out an account the server does not know, and a real account's sign-in is lost.
+- `adb install -r` keeps the phone's sign-ins only when the new build is signed with the same key as the installed one.
+
+## What Google Play checks each year
+
+- **Target API level:** Android 16 (API 36) for new apps and updates since 31 August 2026. Flutter's `targetSdkVersion` sets it; Android 17 (API 37) will be required from August 2027.
+- **Account deletion:** in the app (Settings → Delete account) and on the web (`https://affhan.com/delete-account/`), as the Play listing's Data safety form says.
+- **Data safety form:** change it whenever the app starts collecting something new, together with the website's Privacy Policy (`lib/site-legal.ts` in the website).
