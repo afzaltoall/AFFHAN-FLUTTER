@@ -13,11 +13,14 @@ import 'more.dart';
 /// someone signed in to the app. The text is the website's own (`/api/mobile/legal/<doc>/`, from lib/site-legal.ts there),
 /// read when the screen opens, so the app always shows what the website says, without what concerns only the website.
 enum LegalDoc {
-  privacy('privacy', 'Privacy Policy'),
-  terms('terms', 'Terms & Conditions');
+  privacy('privacy', 'Privacy Policy', '/privacy-policy/'),
+  terms('terms', 'Terms & Conditions', '/terms-conditions/');
 
-  const LegalDoc(this.slug, this.title);
+  const LegalDoc(this.slug, this.title, this.path);
   final String slug, title;
+
+  /// Its page on the website, for when the app cannot read it (no connection, or a website without the app's copy).
+  final String path;
 }
 
 /// Opens one of the two documents.
@@ -93,15 +96,22 @@ class _LegalScreenState extends State<LegalScreen> {
       appBar: pageBar(widget.doc.title),
       body: doc == null
           ? _error != null
-                ? EmptyState(
-                    icon: Icons.wifi_off_rounded,
-                    title: 'Could not open the ${widget.doc.title}',
-                    text: _error!,
-                    action: 'Try again',
-                    onAction: () {
-                      setState(() => _error = null);
-                      _read();
-                    },
+                // Never a dead end: the same document on the website, a press away.
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      EmptyState(
+                        icon: Icons.wifi_off_rounded,
+                        title: 'Could not open the ${widget.doc.title}',
+                        text: _error!,
+                        action: 'Try again',
+                        onAction: () {
+                          setState(() => _error = null);
+                          _read();
+                        },
+                      ),
+                      TextButton(onPressed: () => openWeb(context, widget.doc.path), child: const Text('Open on the website')),
+                    ],
                   )
                 : const Center(child: CircularProgressIndicator())
           : _document(doc),
