@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
 import '../core/api.dart';
+import '../core/app_info.dart';
 import '../core/session.dart';
 import '../data/countries.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'auth.dart';
+import 'delete_account.dart';
+import 'legal.dart';
 import 'my_affhan.dart';
 import 'quote.dart';
 
@@ -51,7 +54,8 @@ class _FigurePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Settings: the profile to complete (the owner, 2026-10-16: in the app only), the policies, and Sign out.
+/// Settings: the profile to complete (the owner, 2026-10-16: in the app only), Delete account, the policies as the
+/// app's own screens, the open-source licences, Sign out, and the version installed.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
   @override
@@ -64,9 +68,24 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) {
           final u = Session.I.user;
           return ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24), children: [
-            if (u != null) ...[ProfileCard(user: u), const MeBand(), MeRow(label: 'Profile', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())))],
-            MeRow(label: 'Privacy Policy', onTap: () => openWeb(context, '/privacy-policy/')),
-            MeRow(label: 'Terms & Conditions', onTap: () => openWeb(context, '/terms-conditions/')),
+            if (u != null) ...[
+              ProfileCard(user: u),
+              const MeBand(),
+              MeRow(label: 'Profile', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+              // Google Play asks every app that makes accounts to let people delete them in the app (2026-12-03).
+              MeRow(label: 'Delete account', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteAccountScreen()))),
+              const MeBand(),
+            ],
+            MeRow(label: 'Privacy Policy', onTap: () => openLegal(context, LegalDoc.privacy)),
+            MeRow(label: 'Terms & Conditions', onTap: () => openLegal(context, LegalDoc.terms)),
+            MeRow(
+              label: 'Open-source licences',
+              onTap: () async {
+                final v = await AppInfo.version();
+                if (!context.mounted) return;
+                showLicensePage(context: context, applicationName: 'AFFHAN', applicationVersion: v, applicationLegalese: '© AFFHAN INTERNATIONAL PVT LTD');
+              },
+            ),
             if (u != null)
               Padding(
                 padding: const EdgeInsets.only(top: 22, bottom: 8),
@@ -85,6 +104,16 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            // The version installed, as the store lists it: what to tell our team when something goes wrong.
+            FutureBuilder<String?>(
+              future: AppInfo.version(),
+              builder: (context, v) => v.data == null
+                  ? const SizedBox(height: 16)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 18),
+                      child: Center(child: Text('AFFHAN ${v.data}', style: const TextStyle(fontFamily: kMeFont, fontSize: 12.5, color: C.meText))),
+                    ),
+            ),
           ]);
         },
       ),

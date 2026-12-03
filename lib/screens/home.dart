@@ -16,6 +16,7 @@ import 'quote.dart';
 import 'rankings.dart';
 import 'search.dart';
 import 'shell.dart';
+import 'shipping.dart';
 
 const _bg = Color(0xFFF5F7FA);
 
@@ -582,7 +583,7 @@ class _WaysIn extends StatelessWidget {
       ('Source by category', 'source', () => Shell.go(1), false),
       ('Request for Quotation', 'request', () => showQuote(context), false),
       ('Top Ranking', 'ranking', onRanking, true),
-      ('AFFHAN Shipping', 'shipping', () => openWeb(context, '/shipping/'), true),
+      ('AFFHAN Shipping', 'shipping', () => openShipping(context), true),
     ];
     return SizedBox(
       height: height,

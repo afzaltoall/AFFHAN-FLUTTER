@@ -10,6 +10,7 @@ import '../widgets/brand_icons.dart';
 import '../widgets/ui.dart';
 import 'product.dart';
 import 'quote.dart';
+import 'shipping.dart';
 
 /// The account's own lists, each from the website's route, which takes the app's sign-in: Favourites, Browsing
 /// history, My Shipments; and AFFHAN's own pages: About Us, Careers, Help & Contact.
@@ -129,7 +130,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
           : _rows == null
               ? const Center(child: CircularProgressIndicator())
               : _rows!.isEmpty
-                  ? EmptyState(icon: Icons.directions_boat_outlined, title: 'No shipments yet', text: 'Freight quotes you request from AFFHAN Shipping appear here.', action: 'Get a freight quote', onAction: () => openWeb(context, '/shipping/'))
+                  ? EmptyState(icon: Icons.directions_boat_outlined, title: 'No shipments yet', text: 'Freight quotes you request from AFFHAN Shipping appear here.', action: 'Get a freight quote', onAction: () => showFreightQuote(context))
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(14, 14, 14, 14 + MediaQuery.viewPaddingOf(context).bottom),
                       itemCount: _rows!.length,

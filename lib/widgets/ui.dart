@@ -289,6 +289,7 @@ InputDecoration inputDecoration({String? hint, String? error, Widget? suffix}) {
   return InputDecoration(
     hintText: hint,
     errorText: error,
+    errorMaxLines: 3,
     suffixIcon: suffix,
     hintStyle: const TextStyle(color: C.s400, fontSize: 15),
     filled: true,

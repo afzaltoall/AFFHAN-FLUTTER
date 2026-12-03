@@ -210,13 +210,17 @@ class Shipment {
         reference: _s(j['referenceNo']),
         createdAt: DateTime.tryParse('${j['createdAt']}'),
         commodity: _s(j['commodity']),
-        mode: [_s(j['mode']), _s(j['method'])].where((s) => s.isNotEmpty).join(' · '),
+        mode: [_shipWords[_s(j['mode'])] ?? _s(j['mode']), _shipWords[_s(j['method'])] ?? _s(j['method'])].where((s) => s.isNotEmpty).join(' · '),
         from: _s(j['portOfLoading']),
         to: _s(j['portOfDischarge']),
         cbm: _s(j['cbm']),
         weightKg: _s(j['weightKg']),
       );
 }
+
+/// A freight request's mode and method in the website's words (lib/shipment-inquiry.ts modeLabel, methodLabel), not
+/// its stored codes: "Sea · LCL", never "SEA · LCL".
+const _shipWords = {'SEA': 'Sea', 'AIR': 'Air', 'FCL': 'FCL', 'LCL': 'LCL', 'AIR_FREIGHT': 'Air Freight'};
 
 /// A category the search box turns through (/api/search/popular/).
 class Hint {

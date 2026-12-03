@@ -18,6 +18,7 @@ import 'quote.dart';
 import 'rankings.dart';
 import 'search.dart';
 import 'shell.dart';
+import 'shipping.dart';
 
 /// My AFFHAN in Alibaba's new My Alibaba (the owner, 2026-10-16, with its screenshots): who is signed in with
 /// where goods go, help, the photo search and Settings at the top; Favourites, History and Inquiries; the profile to
@@ -344,7 +345,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
   Widget _services() {
     final items = [
       (Icons.request_quote_outlined, 'Request for\nQuotation', () => showQuote(context)),
-      (Icons.directions_boat_outlined, 'AFFHAN\nShipping', () => openWeb(context, '/shipping/')),
+      (Icons.directions_boat_outlined, 'AFFHAN\nShipping', () => openShipping(context)),
       (Icons.emoji_events_outlined, 'Top\nRanking', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TopRankingScreen()))),
       (Icons.photo_camera_outlined, 'Search by\nphoto', () => openPhotoSearch(context)),
     ];

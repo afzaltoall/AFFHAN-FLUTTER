@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/session.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
+import 'legal.dart';
 import 'me.dart';
 
 /// Sign in or create an account: email and password, or Google, as the website's. After a Google sign-in on an
@@ -23,6 +25,17 @@ class _SignInScreenState extends State<SignInScreen> {
   final _password = TextEditingController();
   String? _error;
 
+  // The agreement's two documents, each a press away (2026-12-03): they had been plain words that opened nothing.
+  late final _termsTap = TapGestureRecognizer()..onTap = () => openLegal(context, LegalDoc.terms);
+  late final _privacyTap = TapGestureRecognizer()..onTap = () => openLegal(context, LegalDoc.privacy);
+
+  @override
+  void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
     final email = _email.text.trim();
     final pw = _password.text;
@@ -40,7 +53,7 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     try {
       if (_create) {
-        await Session.I.register('${_first.text.trim()} ${_last.text.trim()}'.trim(), email, pw);
+        await Session.I.register(_first.text, _last.text, email, pw);
       } else {
         await Session.I.signIn(email, pw);
       }
@@ -141,12 +154,25 @@ class _SignInScreenState extends State<SignInScreen> {
                 }), child: Text(_create ? 'Sign in' : 'Create an account')),
           ]),
           const SizedBox(height: 8),
-          const Text('By continuing you agree to our Terms and Privacy Policy.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: C.s400)),
+          // C.s500 on white is 4.8:1; the s400 it had was 2.6:1, under the 4.5:1 that text needs.
+          Text.rich(
+            TextSpan(text: 'By continuing you agree to our ', children: [
+              TextSpan(text: 'Terms & Conditions', style: _link, recognizer: _termsTap),
+              const TextSpan(text: ' and '),
+              TextSpan(text: 'Privacy Policy', style: _link, recognizer: _privacyTap),
+              const TextSpan(text: '.'),
+            ]),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, height: 1.5, color: C.s500),
+          ),
         ]),
       ),
     );
   }
 }
+
+/// A link in the agreement line: the teal of the app's links, underlined, so it reads as one without its colour.
+const _link = TextStyle(fontWeight: FontWeight.w600, color: C.brandDark, decoration: TextDecoration.underline, decorationColor: C.brandDark);
 
 /// The website's password rule (lib/password-rules.ts): 8 to 200 characters, two kinds of character mixed.
 String? passwordProblem(String p) {
@@ -221,7 +247,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               final problem = passwordProblem(_password.text);
               if (problem != null) return setState(() => _error = problem);
               await Session.I.resetPassword(_email.text, _token!, _password.text);
-              if (!mounted) return;
+              if (!context.mounted) return;
               toast(context, 'Password changed. Sign in with your new password.');
               Navigator.pop(context);
             }

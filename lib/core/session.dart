@@ -100,8 +100,15 @@ class Session extends ChangeNotifier {
   Future<void> signIn(String email, String password) async =>
       _adopt(await Api.post('/mobile/auth/login/', {'email': email.trim(), 'password': password}));
 
-  Future<void> register(String name, String email, String password) async =>
-      _adopt(await Api.post('/mobile/auth/register/', {'name': name.trim(), 'email': email.trim(), 'password': password}));
+  /// Both halves of the name, so the profile does not ask for the full name again at once (the website keeps them
+  /// apart since 2026-12-03); the joined name too, which a website from before that reads.
+  Future<void> register(String first, String last, String email, String password) async => _adopt(await Api.post('/mobile/auth/register/', {
+        'firstName': first.trim(),
+        'lastName': last.trim(),
+        'name': '${first.trim()} ${last.trim()}'.trim(),
+        'email': email.trim(),
+        'password': password,
+      }));
 
   /// Null when the person closed Google's chooser.
   Future<bool> signInWithGoogle() async {
@@ -126,6 +133,18 @@ class Session extends ChangeNotifier {
     try {
       await Api.post('/mobile/auth/logout/');
     } catch (_) {}
+    await _google.signOut().catchError((_) => null);
+    final id = user?.id;
+    accounts = accounts.where((a) => a.id != id).toList();
+    await _store.write(key: 'accounts', value: jsonEncode(accounts.map((a) => a.toJson()).toList()));
+    await _forget();
+  }
+
+  /// Deletes the account in use, for good, through the website's own deletion (POST /api/account/delete/; its
+  /// lib/account-deletion.ts says what goes and what stays). Then it leaves this phone as a sign-out does: out of
+  /// Switch account, its token gone. Any other account signed in on the phone stays.
+  Future<void> deleteAccount() async {
+    await Api.post('/account/delete/', {'confirm': 'DELETE'});
     await _google.signOut().catchError((_) => null);
     final id = user?.id;
     accounts = accounts.where((a) => a.id != id).toList();

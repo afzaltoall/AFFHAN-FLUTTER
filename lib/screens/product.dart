@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
 import 'quote.dart';
+import 'shipping.dart';
 
 /// A product's own page, in Alibaba's way of laying one out: the pictures (each opens full screen); the name; its key
 /// attributes and how we source it as plain rows, a grey label and its value; its options; its size chart; a few lines
@@ -200,7 +201,7 @@ class _ProductScreenState extends State<ProductScreen> {
               child: Column(children: [
                 const _Row(label: 'Sourcing', value: 'Verified factories in China'),
                 const _Row(label: 'Quality', value: 'Inspected by our team before it ships'),
-                _Row(label: 'Shipping', value: 'Door to door, customs handled', onTap: () => openWeb(context, '/shipping/')),
+                _Row(label: 'Shipping', value: 'Door to door, customs handled', onTap: () => openShipping(context)),
               ]),
             ),
             if (_beside.isNotEmpty)
