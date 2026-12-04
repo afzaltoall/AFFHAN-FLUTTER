@@ -188,10 +188,10 @@ abstract final class Push {
     nav.popUntil((r) => r.isFirst);
     Shell.go(2);
     if (Session.I.user?.id != m.data['userId']) return;
-    var row = InquiryBook.I.byId(id);
+    var row = InquiryBook.I.byRequestId(id);
     if (row == null) {
       await InquiryBook.I.load();
-      row = InquiryBook.I.byId(id);
+      row = InquiryBook.I.byRequestId(id);
     }
     final found = row;
     if (found != null && navigator.currentState != null) {

@@ -43,6 +43,10 @@ class InquiryBook extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  /// A request as a notification names it: the website's Inquiry id, which the list keeps as `WEBSITE-` and the id
+  /// (InquiryRow.fromJson) because it holds the old app table's rows too (core/push.dart).
+  InquiryRow? byRequestId(String id) => byId('WEBSITE-$id');
+
   /// The account changed (signed in, out, switched): its own list, read afresh.
   void _account() {
     final id = Session.I.user?.id;
