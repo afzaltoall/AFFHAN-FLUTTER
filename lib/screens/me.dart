@@ -80,6 +80,13 @@ class SettingsScreen extends StatelessWidget {
                   valueListenable: Push.state,
                   builder: (context, s, _) => MeRow(label: 'Notifications', trailing: s == PushState.on ? 'On' : 'Off', onTap: s == PushState.on ? Push.openSettings : Push.turnOn),
                 ),
+              // The product suggestions alone (their own channel, "Products for you"), so they can go and the request
+              // updates stay (the Privacy Policy says so).
+              if (Push.available)
+                ValueListenableBuilder<bool?>(
+                  valueListenable: Push.productsOn,
+                  builder: (context, on, _) => MeRow(label: 'Product suggestions', trailing: on == true ? 'On' : 'Off', onTap: Push.openProductSettings),
+                ),
               // Google Play asks every app that makes accounts to let people delete them in the app (2026-12-03).
               MeRow(label: 'Delete account', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteAccountScreen()))),
               const MeBand(),

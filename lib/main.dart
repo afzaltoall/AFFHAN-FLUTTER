@@ -16,8 +16,10 @@ void main() {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.white, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
   Session.I.start();
   runApp(const AffhanApp());
-  // Notifications (core/push.dart): after the first frame is on its way, so they never hold the app's start.
+  // Notifications (core/push.dart): after the first frame is on its way, so they never hold the app's start. The
+  // question about them, once, a moment after the first screen is up.
   Push.start();
+  WidgetsBinding.instance.addPostFrameCallback((_) => Future.delayed(const Duration(milliseconds: 1500), Push.introOnce));
 }
 
 class AffhanApp extends StatelessWidget {
