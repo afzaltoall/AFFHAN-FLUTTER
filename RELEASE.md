@@ -2,7 +2,7 @@
 
 ## The order, every time
 
-1. **The website first.** The app calls routes that live on affhan.com: the policies (`/api/mobile/legal/`), Delete account (`/api/account/delete/`), sign-up with first and last name (`/api/mobile/auth/register/`). An app uploaded before the website that answers it shows "Could not open the Privacy Policy" and cannot delete an account.
+1. **The website first.** The app calls routes that live on affhan.com: the policies (`/api/mobile/legal/`), Delete account (`/api/account/delete/`), sign-up with first and last name (`/api/mobile/auth/register/`), notifications (`/api/mobile/push/`, with `FCM_SERVICE_ACCOUNT` set on Vercel). An app uploaded before the website that answers it shows "Could not open the Privacy Policy" and cannot delete an account.
 2. **Raise the version** in `pubspec.yaml`: `version: 2.0.1+20001`. The build number is 10000 × major + 100 × minor + patch, and Google Play refuses any upload whose number is not higher than the last.
 3. **Build the bundle**, pointed at the live site:
 
@@ -13,8 +13,9 @@
    It is `build/app/outputs/bundle/release/app-release.aab`. `API_BASE_URL` is fixed when the app is built: a bundle built with a test or office address stays broken for everyone who installs it.
 4. **Check it before uploading:**
    - signed with the upload key: `keytool -printcert -jarfile app-release.aab` shows SHA-256 `96:CE:89:A7:A6:CF:C5:25:96:EC:C0:05:EC:3E:8A:8A:79:99:08:3A:C7:6A:99:F8:01:4A:72:1F:DF:77:3C:FA`;
-   - the right address: `https://affhan.com/api` is inside `base/lib/arm64-v8a/libapp.so`, and no `192.168.` or `10.0.2.2`.
-5. **Upload to Internal testing first**, install it from Play on a phone, try sign-in (email and Google), a quote request form, the policies, Shipping and Delete account's screen, then promote it to Production.
+   - the right address: `https://affhan.com/api` is inside `base/lib/arm64-v8a/libapp.so`, and no `192.168.` or `10.0.2.2`;
+   - Firebase's settings are in: `google_app_id` is in `base/resources.pb` (the build refuses a bundle without `android/app/google-services.json`, see Notifications below).
+5. **Upload to Internal testing first**, install it from Play on a phone, try sign-in (email and Google), a quote request form, the policies, Shipping, Delete account's screen and a notification (Notifications below), then promote it to Production.
 
 ## The upload key
 
@@ -34,6 +35,16 @@ Google matches the app by its package (`com.affhan.app`) and the SHA-1 of the ke
 | This PC's debug key | already registered | debug and test builds |
 
 Without the Play key's SHA-1, Google sign-in fails for everyone who installs from Play (status 10, `DEVELOPER_ERROR`), while email sign-in still works. `serverClientId` in `lib/core/session.dart` stays the **Web** client ID: it is the audience the website checks, never the Android client's ID.
+
+## Notifications (Firebase)
+
+- **What:** when the team checks, confirms or closes a signed-in customer's request, or writes to them about it, the website tells their phone through Firebase Cloud Messaging, which is free (the website's `lib/inquiry-news.ts`; the app's `lib/core/push.dart`). A tap opens the request.
+- **The Firebase project is AFFHAN** (free Spark plan), separate from the Google Cloud project Affhan-App that Google sign-in uses, so nothing about sign-in changes. Its Android app is `com.affhan.app`, registered without a SHA-1 (notifications need none).
+- **`android/app/google-services.json`** is that Android app's settings file (Firebase → Project settings → Your apps → google-services.json). `app/build.gradle.kts` reads it into the string resources Firebase starts from, without Google's Gradle plugin. It is not committed (`android/.gitignore`): keep a copy with the upload key's backup. Without it a test build runs without notifications, and `flutter build appbundle` refuses to build.
+- **The website sends with the project's service account key**, set on Vercel as `FCM_SERVICE_ACCOUNT` (the JSON file pasted whole). It is a password: never in the repository, a chat or an email. Unset, the website sends nothing and nothing fails.
+- **Privacy:** a phone gets a token only once someone signed in allows notifications (the manifest turns Firebase's auto-init off), and the app never includes Google Analytics. Signing out or deleting the account takes the phone off. Play's Data safety form lists "Device or other IDs" (the phone's notification address) for app functionality, optional.
+- **To test:** the Pixel_7 AVD has Google Play, so FCM reaches it. Sign in on a debug build against the test server (:3100) started with `FCM_SERVICE_ACCOUNT`, allow notifications, send a request, then mark it Checked in that server's console: the notification arrives about 12 s later, and tapping it opens the request.
+- **iPhone, later:** an Apple Developer membership, an APNs key uploaded to Firebase, `GoogleService-Info.plist` and the Push Notifications capability. `Push.start` does nothing on iOS until then.
 
 ## Test builds
 

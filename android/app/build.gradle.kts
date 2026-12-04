@@ -20,6 +20,35 @@ if (!hasUploadKey && gradle.startParameter.taskNames.any { it.contains("bundle",
     throw GradleException("A Google Play bundle needs the upload key: android/key.properties is missing (see RELEASE.md).")
 }
 
+// Firebase, which delivers the app's notifications (lib/core/push.dart): its settings are android/app/google-services.json,
+// as the Firebase console gives it (project AFFHAN, Android app com.affhan.app). Read here into the string resources
+// Firebase starts from, instead of through Google's Gradle plugin, and never committed (.gitignore). Without the file
+// the app builds and runs without notifications; a Play bundle refuses to build without it.
+val googleServicesFile = file("google-services.json")
+val firebaseValues: Map<String, String> = if (!googleServicesFile.exists()) emptyMap() else {
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parse(googleServicesFile) as Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    val project = json["project_info"] as Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    val client = (json["client"] as List<Map<String, Any?>>).firstOrNull {
+        val info = it["client_info"] as Map<*, *>
+        (info["android_client_info"] as Map<*, *>)["package_name"] == "com.affhan.app"
+    } ?: throw GradleException("google-services.json has no Android app com.affhan.app: download it again from Firebase (see RELEASE.md).")
+    val info = client["client_info"] as Map<*, *>
+    val apiKey = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String
+    listOfNotNull(
+        "google_app_id" to info["mobilesdk_app_id"] as String,
+        "google_api_key" to apiKey,
+        "gcm_defaultSenderId" to project["project_number"] as String,
+        "project_id" to project["project_id"] as String,
+        (project["storage_bucket"] as String?)?.let { "google_storage_bucket" to it },
+    ).toMap()
+}
+if (firebaseValues.isEmpty() && gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }) {
+    throw GradleException("A Google Play bundle needs Firebase's android/app/google-services.json, for notifications (see RELEASE.md).")
+}
+
 android {
     namespace = "com.affhan.app"
     compileSdk = flutter.compileSdkVersion
@@ -43,6 +72,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        firebaseValues.forEach { (name, value) -> resValue("string", name, value) }
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     signingConfigs {

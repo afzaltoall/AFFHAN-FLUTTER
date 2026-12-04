@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models.dart';
 import 'api.dart';
+import 'push.dart';
 
 /// Who is signed in. The token sits where the old app kept it ('auth_token'), so an update keeps people signed in.
 class Session extends ChangeNotifier {
@@ -130,11 +131,13 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    final id = user?.id;
+    // This phone off the account's notifications while its sign-in still works (core/push.dart).
+    await Push.signingOut(lastAccount: accounts.every((a) => a.id == id));
     try {
       await Api.post('/mobile/auth/logout/');
     } catch (_) {}
     await _google.signOut().catchError((_) => null);
-    final id = user?.id;
     accounts = accounts.where((a) => a.id != id).toList();
     await _store.write(key: 'accounts', value: jsonEncode(accounts.map((a) => a.toJson()).toList()));
     await _forget();
@@ -144,9 +147,12 @@ class Session extends ChangeNotifier {
   /// lib/account-deletion.ts says what goes and what stays). Then it leaves this phone as a sign-out does: out of
   /// Switch account, its token gone. Any other account signed in on the phone stays.
   Future<void> deleteAccount() async {
-    await Api.post('/account/delete/', {'confirm': 'DELETE'});
-    await _google.signOut().catchError((_) => null);
     final id = user?.id;
+    await Api.post('/account/delete/', {'confirm': 'DELETE'});
+    // The deletion took this phone off the server's list with the account; the token goes back to Firebase too when no
+    // other account is left on the phone.
+    await Push.signingOut(lastAccount: accounts.every((a) => a.id == id), serverGone: true);
+    await _google.signOut().catchError((_) => null);
     accounts = accounts.where((a) => a.id != id).toList();
     await _store.write(key: 'accounts', value: jsonEncode(accounts.map((a) => a.toJson()).toList()));
     await _forget();

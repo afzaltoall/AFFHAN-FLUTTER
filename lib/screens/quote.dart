@@ -8,6 +8,7 @@ import '../core/session.dart';
 import '../data/countries.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/push_offer.dart';
 import '../widgets/ui.dart';
 import 'shell.dart';
 
@@ -450,6 +451,7 @@ class _Receipt extends StatelessWidget {
             ]),
           ),
         ]),
+        const PushOffer(),
         const SizedBox(height: 20),
         PrimaryButton(
           label: 'Track it in My Inquiries',

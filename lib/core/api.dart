@@ -50,8 +50,10 @@ abstract final class Api {
   static Future<dynamic> patch(String path, Object body) =>
       _send(() => _client.patch(uri(path), headers: _headers(json: true), body: jsonEncode(body)).timeout(const Duration(seconds: 20)));
 
-  static Future<dynamic> delete(String path) =>
-      _send(() => _client.delete(uri(path), headers: _headers()).timeout(const Duration(seconds: 20)));
+  /// With a body when the route reads one (/api/mobile/push/ names the phone's token).
+  static Future<dynamic> delete(String path, [Object? body]) => _send(() => _client
+      .delete(uri(path), headers: _headers(json: body != null), body: body == null ? null : jsonEncode(body))
+      .timeout(const Duration(seconds: 20)));
 
   /// A photo for the photo search, as the website sends it: multipart, the field named image.
   static Future<dynamic> upload(String path, List<int> bytes, {String filename = 'photo.jpg'}) => _send(() async {

@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Firebase's settings for the app's notifications, read by app/build.gradle.kts (see RELEASE.md). Not a secret, but
+# kept on this computer with the upload key, so the public history never carries the project's API key.
+app/google-services.json

@@ -5,6 +5,7 @@ import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 
 import '../core/api.dart';
 import '../core/app_info.dart';
+import '../core/push.dart';
 import '../core/session.dart';
 import '../data/countries.dart';
 import '../models.dart';
@@ -72,6 +73,13 @@ class SettingsScreen extends StatelessWidget {
               ProfileCard(user: u),
               const MeBand(),
               MeRow(label: 'Profile', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+              // When the team updates a request (core/push.dart): On opens the phone's settings, to turn them off there;
+              // Off asks, or opens those settings when the person said no before.
+              if (Push.available)
+                ValueListenableBuilder<PushState>(
+                  valueListenable: Push.state,
+                  builder: (context, s, _) => MeRow(label: 'Notifications', trailing: s == PushState.on ? 'On' : 'Off', onTap: s == PushState.on ? Push.openSettings : Push.turnOn),
+                ),
               // Google Play asks every app that makes accounts to let people delete them in the app (2026-12-03).
               MeRow(label: 'Delete account', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteAccountScreen()))),
               const MeBand(),

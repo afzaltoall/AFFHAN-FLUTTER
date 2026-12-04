@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/push.dart';
 import 'core/session.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
@@ -15,6 +16,8 @@ void main() {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.white, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
   Session.I.start();
   runApp(const AffhanApp());
+  // Notifications (core/push.dart): after the first frame is on its way, so they never hold the app's start.
+  Push.start();
 }
 
 class AffhanApp extends StatelessWidget {
@@ -23,6 +26,8 @@ class AffhanApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AFFHAN',
+      navigatorKey: Push.navigator,
+      scaffoldMessengerKey: Push.messenger,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: const Shell(),

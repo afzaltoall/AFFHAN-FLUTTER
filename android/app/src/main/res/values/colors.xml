@@ -4,4 +4,7 @@
          the handover from the native launch screen to Flutter is invisible.
          White here produced a white-to-teal flash on every cold start. -->
     <color name="splash_background">#245B6D</color>
+    <!-- The notification's accent (its small icon and the app's name over it): the app's brandDark, and the
+         website's lib/server/fcm.ts ANDROID_COLOR. -->
+    <color name="notification">#176579</color>
 </resources>
