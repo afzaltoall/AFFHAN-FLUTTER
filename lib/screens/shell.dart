@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/session.dart';
 import '../theme.dart';
+import '../widgets/offline_note.dart';
 import '../widgets/ui.dart';
 import 'auth.dart';
 import 'categories.dart';
@@ -59,6 +60,8 @@ class _ShellState extends State<Shell> {
           bottomNavigationBar: ListenableBuilder(
             listenable: Session.I,
             builder: (context, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+              // Offline: the products and requests seen last, and this note over the tabs (core/offline.dart).
+              const OfflineNote(),
               if (Session.I.ready && !Session.I.signedIn && !_stripDismissed && index != 3) _SignInStrip(onClose: () => setState(() => _stripDismissed = true)),
               _Tabs(index: index, onTap: (i) {
                 if (i == index && i == 0 && _homeTop.hasClients) {

@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models.dart';
 import 'api.dart';
+import 'offline.dart';
 import 'push.dart';
 
 /// Who is signed in. The token sits where the old app kept it ('auth_token'), so an update keeps people signed in.
@@ -159,10 +160,13 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _forget() async {
+    final token = Api.token;
     Api.token = null;
     user = null;
     await _store.delete(key: 'auth_token');
     Favourites.I.clear();
+    // The account's requests, favourites and history kept for offline go with it (core/offline.dart).
+    await Offline.forgetAccount(token);
     notifyListeners();
   }
 
@@ -267,7 +271,15 @@ abstract final class Catalogue {
   // ahead on a tap, is there at once. The home feed is a fresh draw every time and is never kept.
   static final _kept = <String, (DateTime, Future<List<Product>>)>{};
 
-  static Future<List<Product>> products({String? categoryId, String? query, int page = 1, int limit = 40, List<int> exclude = const []}) {
+  /// What was kept while offline is the phone's copy: when the connection comes back (main.dart listens to
+  /// Offline.back), every page reads afresh.
+  static void forgetKept() => _kept.clear();
+
+  /// [copyAs]: a feed's draw (no category, no words) is a different one at every read, and two screens draw from the
+  /// same address; each keeps the first page of its own for offline under this name (core/offline.dart), and later
+  /// pages are never kept. Without a name, a draw keeps nothing.
+  static Future<List<Product>> products(
+      {String? categoryId, String? query, int page = 1, int limit = 40, List<int> exclude = const [], String? copyAs}) {
     final q = <String, String>{'limit': '$limit', 'page': '$page'};
     if (categoryId != null) q['categoryId'] = categoryId;
     if (query != null && query.isNotEmpty) q['q'] = query;
@@ -276,7 +288,9 @@ abstract final class Catalogue {
     final key = Uri(queryParameters: q).query;
     final had = keep ? _kept[key] : null;
     if (had != null && DateTime.now().difference(had.$1) < const Duration(minutes: 1)) return had.$2;
-    final read = Api.get('/products/', query: q).then((j) => ((((j as Map<String, dynamic>)['data']) as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList());
+    final draw = !keep;
+    final read = Api.get('/products/', query: q, copyAs: draw ? copyAs : null, keep: !draw || (copyAs != null && exclude.isEmpty))
+        .then((j) => ((((j as Map<String, dynamic>)['data']) as List?) ?? const []).map((e) => Product.fromJson(e as Map<String, dynamic>)).where((p) => p.imageUrl != null).toList());
     if (keep) {
       _kept[key] = (DateTime.now(), read);
       read.catchError((Object _) {

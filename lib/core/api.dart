@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'offline.dart';
+
 /// affhan.com's API. A compile-time value: build with --dart-define=API_BASE_URL=https://affhan.com/api (a LAN
 /// address baked in here has shipped before and broken the app the moment the network changed).
 const kApiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://affhan.com/api');
@@ -41,8 +43,30 @@ abstract final class Api {
   static Uri uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$kApiBase$path').replace(queryParameters: (query == null || query.isEmpty) ? null : query);
 
-  static Future<dynamic> get(String path, {Map<String, String>? query, Duration timeout = const Duration(seconds: 15)}) =>
-      _send(() => _client.get(uri(path, query), headers: _headers()).timeout(timeout));
+  /// A read. A connection that fails is tried once more on a fresh one first: the one kept open can be dead after the
+  /// phone changed networks or slept, which showed "Could not reach AFFHAN" with the internet working (the owner,
+  /// 2026-12-05). With no connection at all, the copy kept of this read (core/offline.dart), and the offline note.
+  /// [copyAs] keeps the copy under a screen's own name where the same address answers differently each time (a feed's
+  /// random draw); [keep] false keeps none.
+  static Future<dynamic> get(String path,
+      {Map<String, String>? query, Duration timeout = const Duration(seconds: 15), String? copyAs, bool keep = true}) async {
+    final url = uri(path, query);
+    final asked = token;
+    final http.Response res;
+    try {
+      res = await _call(() => _client.get(url, headers: _headers()).timeout(timeout), retry: true);
+    } on ApiException catch (e) {
+      if (e.status != 0) rethrow;
+      Offline.wentOffline();
+      final copy = keep ? await Offline.read(path, url, asked, copyAs) : null;
+      if (copy != null) return copy;
+      rethrow;
+    }
+    Offline.cameBack();
+    final body = _decode(res);
+    if (keep) unawaited(Offline.save(path, url, asked, res.body, copyAs));
+    return body;
+  }
 
   static Future<dynamic> post(String path, [Object? body]) =>
       _send(() => _client.post(uri(path), headers: _headers(json: true), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20)));
@@ -64,17 +88,27 @@ abstract final class Api {
         return http.Response.fromStream(streamed);
       });
 
-  static Future<dynamic> _send(Future<http.Response> Function() call) async {
-    http.Response res;
-    try {
-      res = await call();
-    } on TimeoutException {
-      throw ApiException(0, 'AFFHAN is taking too long to answer. Check your connection and try again.');
-    } on SocketException {
-      throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
-    } on http.ClientException {
-      throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
+  static Future<dynamic> _send(Future<http.Response> Function() call) async => _decode(await _call(call));
+
+  /// The call, or an ApiException with status 0 when AFFHAN could not be reached. A read may try once more on a fresh
+  /// connection; a send never (it might arrive twice).
+  static Future<http.Response> _call(Future<http.Response> Function() call, {bool retry = false}) async {
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await call();
+      } on TimeoutException {
+        throw ApiException(0, 'AFFHAN is taking too long to answer. Check your connection and try again.');
+      } on SocketException {
+        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
+      } on http.ClientException {
+        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 350));
     }
+  }
+
+  /// What AFFHAN answered: its body, or an ApiException with its status and its own words.
+  static dynamic _decode(http.Response res) {
     dynamic body;
     try {
       body = res.body.isEmpty ? null : jsonDecode(res.body);

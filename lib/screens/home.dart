@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/interests.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -48,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = false, _done = false;
   String? _error;
   int _seq = 0;
+  // Some of what is shown came from the phone's copy, for want of a connection (core/offline.dart).
+  bool _shownOffline = false;
 
   // Inspirations: the categories, each card reading its own row as it comes near, kept while the family stays.
   List<CategoryNode>? _sections;
@@ -58,6 +61,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.scroll.addListener(_nearEnd);
+    Offline.back.addListener(_cameBack);
+    _loadTree();
+    _loadNext();
+  }
+
+  /// The connection is back: what came from the phone's copy, or nothing for want of it, loads afresh.
+  void _cameBack() {
+    if (!mounted) return;
+    if (_families.isEmpty) _loadTree();
+    if (_shownOffline || _error != null || _products.isEmpty) _refresh();
+  }
+
+  void _loadTree() {
     Catalogue.tree().then((t) {
       if (!mounted) return;
       // The real top-level families, largest first, as the website's row (promoted shortcuts are not families).
@@ -69,12 +85,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_mode == _Mode.inspirations) _sections = _sectionsFor();
       });
     });
-    _loadNext();
   }
 
   @override
   void dispose() {
     widget.scroll.removeListener(_nearEnd);
+    Offline.back.removeListener(_cameBack);
     super.dispose();
   }
 
@@ -94,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final page = _page + 1;
       final got = _picked == null
-          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList())
+          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList(), copyAs: 'home-feed')
           : await Catalogue.products(categoryId: _picked, page: page, limit: 40);
       if (mine != _seq || !mounted) return;
       final seen = _products.map((p) => p.id).toSet();
@@ -102,9 +118,20 @@ class _HomeScreenState extends State<HomeScreen> {
         _page = page;
         _products.addAll(got.where((p) => seen.add(p.id)));
         if (got.isEmpty || page >= 10) _done = true;
+        if (Offline.showing.value) _shownOffline = true;
       });
     } on ApiException catch (e) {
-      if (mine == _seq && mounted) setState(() => _error = e.message);
+      if (mine != _seq || !mounted) return;
+      // Offline under products already shown (the phone's copy): the list ends there, without an error; it goes on
+      // once the connection is back (_cameBack).
+      if (e.status == 0 && _products.isNotEmpty) {
+        setState(() {
+          _done = true;
+          _shownOffline = true;
+        });
+      } else {
+        setState(() => _error = e.message);
+      }
     } finally {
       if (mine == _seq && mounted) setState(() => _loading = false);
     }
@@ -118,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _done = false;
     _loading = false;
     _error = null;
+    _shownOffline = false;
     _rows.clear();
     _rowsRead.clear();
     _sections = _families.isEmpty ? null : _sectionsFor();

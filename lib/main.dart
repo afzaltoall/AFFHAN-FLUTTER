@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'core/offline.dart';
 import 'core/push.dart';
 import 'core/session.dart';
 import 'screens/shell.dart';
@@ -14,6 +15,8 @@ void main() {
     yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.white, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
+  // Back online, the pages kept from offline read afresh (core/offline.dart).
+  Offline.back.addListener(Catalogue.forgetKept);
   Session.I.start();
   runApp(const AffhanApp());
   // Notifications (core/push.dart): after the first frame is on its way, so they never hold the app's start. The

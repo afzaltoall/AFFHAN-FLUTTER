@@ -159,7 +159,7 @@ class _MyAffhanScreenState extends State<MyAffhanScreen> {
           }
         }
       } else {
-        got = await Catalogue.products(limit: 24, exclude: _feed.map((p) => p.id).toList());
+        got = await Catalogue.products(limit: 24, exclude: _feed.map((p) => p.id).toList(), copyAs: 'me-feed');
       }
       if (mine != _seq || !mounted) return;
       final seen = _feed.map((p) => p.id).toSet();

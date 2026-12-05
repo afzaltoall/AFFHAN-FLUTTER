@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -43,7 +44,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   void initState() {
     super.initState();
+    Offline.back.addListener(_cameBack);
     _load();
+  }
+
+  @override
+  void dispose() {
+    Offline.back.removeListener(_cameBack);
+    super.dispose();
+  }
+
+  /// The connection is back: the categories that could not load, offline with no copy on the phone, load now.
+  void _cameBack() {
+    if (mounted && _failed) _load();
   }
 
   Future<void> _load() async {
@@ -210,7 +223,7 @@ class _RightPaneState extends State<_RightPane> {
     try {
       final page = _page + 1;
       final got = widget.node == null
-          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList())
+          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList(), copyAs: 'categories-feed')
           : await Catalogue.products(categoryId: widget.node!.id, page: page);
       if (!mounted) return;
       final seen = _products.map((p) => p.id).toSet();
