@@ -4,6 +4,7 @@ import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
 import 'product.dart';
@@ -54,9 +55,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     super.dispose();
   }
 
-  /// The connection is back: the categories that could not load, offline with no copy on the phone, load now.
+  /// The connection is back: the categories that could not load load now, by itself.
   void _cameBack() {
-    if (mounted && _failed) _load();
+    if (mounted && _failed) _retry();
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    _load();
   }
 
   Future<void> _load() async {
@@ -88,10 +94,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       const _CategoriesTop(),
       Expanded(
         child: _failed
-            ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load the categories', text: 'Check your connection and try again.', action: 'Try again', onAction: () {
-                setState(() => _failed = false);
-                _load();
-              })
+            ? LoadFailed(
+                onRetry: _retry,
+                other: EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load the categories', text: 'Check your connection and try again.', action: 'Try again', onAction: _retry),
+              )
             : _rail.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -223,7 +229,7 @@ class _RightPaneState extends State<_RightPane> {
     try {
       final page = _page + 1;
       final got = widget.node == null
-          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList(), copyAs: 'categories-feed')
+          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList())
           : await Catalogue.products(categoryId: widget.node!.id, page: page);
       if (!mounted) return;
       final seen = _products.map((p) => p.id).toSet();

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../models.dart';
 import 'api.dart';
+import 'offline.dart';
 import 'session.dart';
 
 /// The account's quote requests, one list for the whole app: My Inquiries, an inquiry's details and My AFFHAN's
@@ -17,6 +18,10 @@ class InquiryBook extends ChangeNotifier with WidgetsBindingObserver {
   InquiryBook._() {
     WidgetsBinding.instance.addObserver(this);
     Session.I.addListener(_account);
+    // The connection back (core/offline.dart): a list that could not be read, or one on screen, is read at once.
+    Offline.back.addListener(() {
+      if (error != null || _watching > 0) load();
+    });
     _account();
   }
 

@@ -2,8 +2,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/ui.dart';
 import 'delete_account.dart';
 import 'more.dart';
@@ -46,13 +48,25 @@ class _LegalScreenState extends State<LegalScreen> {
   void initState() {
     super.initState();
     _doc = _kept[widget.doc];
+    Offline.back.addListener(_cameBack);
     _read();
   }
 
   @override
   void dispose() {
+    Offline.back.removeListener(_cameBack);
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// The connection is back (core/offline.dart): a document that could not open opens now, by itself.
+  void _cameBack() {
+    if (mounted && _error != null) _retry();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _read();
   }
 
   Future<void> _read() async {
@@ -96,22 +110,23 @@ class _LegalScreenState extends State<LegalScreen> {
       appBar: pageBar(widget.doc.title),
       body: doc == null
           ? _error != null
-                // Never a dead end: the same document on the website, a press away.
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      EmptyState(
-                        icon: Icons.wifi_off_rounded,
-                        title: 'Could not open the ${widget.doc.title}',
-                        text: _error!,
-                        action: 'Try again',
-                        onAction: () {
-                          setState(() => _error = null);
-                          _read();
-                        },
-                      ),
-                      TextButton(onPressed: () => openWeb(context, widget.doc.path), child: const Text('Open on the website')),
-                    ],
+                // No connection: the no-internet screen. Otherwise never a dead end: the same document on the
+                // website, a press away.
+                ? LoadFailed(
+                    onRetry: _retry,
+                    other: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        EmptyState(
+                          icon: Icons.wifi_off_rounded,
+                          title: 'Could not open the ${widget.doc.title}',
+                          text: _error!,
+                          action: 'Try again',
+                          onAction: _retry,
+                        ),
+                        TextButton(onPressed: () => openWeb(context, widget.doc.path), child: const Text('Open on the website')),
+                      ],
+                    ),
                   )
                 : const Center(child: CircularProgressIndicator())
           : _document(doc),

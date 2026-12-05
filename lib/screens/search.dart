@@ -9,9 +9,11 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
 import 'product.dart';
@@ -535,6 +537,24 @@ class _SearchResultsState extends State<SearchResults> {
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
+    Offline.back.addListener(_cameBack);
+    _next();
+  }
+
+  @override
+  void dispose() {
+    Offline.back.removeListener(_cameBack);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The connection is back (core/offline.dart): a search that could not finish finishes now, by itself.
+  void _cameBack() {
+    if (mounted && _error != null) _retry();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
     _next();
   }
 
@@ -580,7 +600,9 @@ class _SearchResultsState extends State<SearchResults> {
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null && _products.isEmpty) return EmptyState(icon: Icons.wifi_off_rounded, title: 'Search did not finish', text: _error!);
+    if (_error != null && _products.isEmpty) {
+      return LoadFailed(onRetry: _retry, other: EmptyState(icon: Icons.wifi_off_rounded, title: 'Search did not finish', text: _error!, action: 'Try again', onAction: _retry));
+    }
     return CustomScrollView(controller: _scroll, slivers: [
       SliverToBoxAdapter(
         child: Padding(

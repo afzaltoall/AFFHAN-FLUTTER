@@ -8,6 +8,7 @@ import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'categories.dart';
@@ -49,8 +50,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = false, _done = false;
   String? _error;
   int _seq = 0;
-  // Some of what is shown came from the phone's copy, for want of a connection (core/offline.dart).
-  bool _shownOffline = false;
+  // The next page could not load for want of a connection: what is shown stays, with a line under it, and the page
+  // loads once the connection is back (core/offline.dart).
+  bool _stalled = false;
 
   // Inspirations: the categories, each card reading its own row as it comes near, kept while the family stays.
   List<CategoryNode>? _sections;
@@ -66,11 +68,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadNext();
   }
 
-  /// The connection is back: what came from the phone's copy, or nothing for want of it, loads afresh.
+  /// The connection is back: what could not load loads now, by itself ("net pota udane loading", the owner).
   void _cameBack() {
     if (!mounted) return;
     if (_families.isEmpty) _loadTree();
-    if (_shownOffline || _error != null || _products.isEmpty) _refresh();
+    if (_stalled) {
+      setState(() => _stalled = false);
+      _loadNext();
+    } else if (_error != null || _products.isEmpty) {
+      _refresh();
+    }
+  }
+
+  /// Retry, pressed: the next page where the list stopped, else the whole feed.
+  void _retry() {
+    if (_stalled) {
+      setState(() => _stalled = false);
+      _loadNext();
+    } else {
+      _refresh();
+    }
   }
 
   void _loadTree() {
@@ -101,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadNext() async {
-    if (_loading || _done) return;
+    if (_loading || _done || _stalled) return;
     final mine = _seq;
     setState(() {
       _loading = true;
@@ -110,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final page = _page + 1;
       final got = _picked == null
-          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList(), copyAs: 'home-feed')
+          ? await Catalogue.products(limit: 40, exclude: _products.map((p) => p.id).toList())
           : await Catalogue.products(categoryId: _picked, page: page, limit: 40);
       if (mine != _seq || !mounted) return;
       final seen = _products.map((p) => p.id).toSet();
@@ -118,17 +135,12 @@ class _HomeScreenState extends State<HomeScreen> {
         _page = page;
         _products.addAll(got.where((p) => seen.add(p.id)));
         if (got.isEmpty || page >= 10) _done = true;
-        if (Offline.showing.value) _shownOffline = true;
       });
     } on ApiException catch (e) {
       if (mine != _seq || !mounted) return;
-      // Offline under products already shown (the phone's copy): the list ends there, without an error; it goes on
-      // once the connection is back (_cameBack).
-      if (e.status == 0 && _products.isNotEmpty) {
-        setState(() {
-          _done = true;
-          _shownOffline = true;
-        });
+      // No connection under products already shown: they stay, the line under them says so (NoInternetLine).
+      if (e.unreachable && _products.isNotEmpty) {
+        setState(() => _stalled = true);
       } else {
         setState(() => _error = e.message);
       }
@@ -145,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _done = false;
     _loading = false;
     _error = null;
-    _shownOffline = false;
+    _stalled = false;
     _rows.clear();
     _rowsRead.clear();
     _sections = _families.isEmpty ? null : _sectionsFor();
@@ -319,13 +331,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         SliverToBoxAdapter(
+          // No connection: the no-internet screen where the products go, or a line under those already shown; either
+          // way the feed loads by itself once the connection is back (_cameBack).
           child: _error != null
-              ? _Failed(text: _error!, onRetry: _loadNext)
-              : _loading && _products.isNotEmpty
-                  ? const LoadingRow()
-                  : _done && _products.isEmpty
-                      ? const _Nothing()
-                      : const SizedBox(height: 24),
+              ? LoadFailed(onRetry: _retry, other: _Failed(text: _error!, onRetry: _loadNext))
+              : _stalled
+                  ? NoInternetLine(onRetry: _retry)
+                  : _loading && _products.isNotEmpty
+                      ? const LoadingRow()
+                      : _done && _products.isEmpty
+                          ? const _Nothing()
+                          : const SizedBox(height: 24),
         ),
       ];
 

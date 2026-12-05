@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/api.dart';
 import '../core/description.dart';
 import '../core/interests.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -36,20 +37,45 @@ class _ProductScreenState extends State<ProductScreen> {
   List<Product>? _similar;
   bool _started = false;
 
+  // The full details have come (the card that opened the page carries only its name, picture and category).
+  bool _detailed = false;
+
   @override
   void initState() {
     super.initState();
+    Offline.back.addListener(_cameBack);
+    _details();
+    // The customer's own trail (Browsing history), only when signed in.
+    if (Session.I.signedIn) Api.post('/web/account/history/', {'productId': widget.product.id}).then((_) => Interests.I.touched()).catchError((_) => null);
+    _around();
+  }
+
+  @override
+  void dispose() {
+    Offline.back.removeListener(_cameBack);
+    super.dispose();
+  }
+
+  void _details() {
     Catalogue.product(widget.product.id).then((p) {
       if (!mounted) return;
+      _detailed = true;
       setState(() {
         _p = p;
         _d = parseDescription(p.description);
       });
       _around();
     }).catchError((_) {});
-    // The customer's own trail (Browsing history), only when signed in.
-    if (Session.I.signedIn) Api.post('/web/account/history/', {'productId': widget.product.id}).then((_) => Interests.I.touched()).catchError((_) => null);
-    _around();
+  }
+
+  /// The connection is back (core/offline.dart): the details and the similar products that could not load, load now.
+  void _cameBack() {
+    if (!mounted) return;
+    if (!_detailed) _details();
+    if (_similar?.isEmpty ?? false) {
+      _started = false;
+      _around();
+    }
   }
 
   /// Once its category is known: the category, the ones beside it, and the products most like this one.

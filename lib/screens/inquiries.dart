@@ -5,6 +5,7 @@ import '../core/inquiries.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'inquiry.dart';
@@ -71,7 +72,10 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
           : !Session.I.signedIn
               ? EmptyState(icon: Icons.forum_outlined, title: 'Your quote requests live here', text: 'Sign in to send requests and follow each one as our sourcing team works on it.', action: 'Sign in', onAction: () => requireSignIn(context, 'Sign in to see your inquiries'))
               : _book.error != null && rows == null
-                  ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your inquiries', text: _book.error!, action: 'Try again', onAction: _book.load)
+                  ? LoadFailed(
+                      onRetry: _book.load,
+                      other: EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your inquiries', text: _book.error!, action: 'Try again', onAction: _book.load),
+                    )
                   : rows == null
                       ? const Center(child: CircularProgressIndicator())
                       : AffhanRefresh(

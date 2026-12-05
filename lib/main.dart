@@ -15,8 +15,8 @@ void main() {
     yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.white, statusBarIconBrightness: Brightness.dark, systemNavigationBarColor: Colors.white, systemNavigationBarIconBrightness: Brightness.dark));
-  // Back online, the pages kept from offline read afresh (core/offline.dart).
-  Offline.back.addListener(Catalogue.forgetKept);
+  // The network, from the start: "No internet connection" the moment it goes, loading the moment it is back.
+  Offline.start();
   Session.I.start();
   runApp(const AffhanApp());
   // Notifications (core/push.dart): after the first frame is on its way, so they never hold the app's start. The

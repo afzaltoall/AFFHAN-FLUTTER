@@ -3,10 +3,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../data/company.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/brand_icons.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/ui.dart';
 import 'product.dart';
 import 'quote.dart';
@@ -53,6 +55,23 @@ class _ProductListState extends State<_ProductList> {
   @override
   void initState() {
     super.initState();
+    Offline.back.addListener(_cameBack);
+    _run();
+  }
+
+  @override
+  void dispose() {
+    Offline.back.removeListener(_cameBack);
+    super.dispose();
+  }
+
+  /// The connection is back (core/offline.dart): a list that could not load loads now, by itself.
+  void _cameBack() {
+    if (mounted && _error != null) _retry();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
     _run();
   }
 
@@ -79,10 +98,7 @@ class _ProductListState extends State<_ProductList> {
           ),
       ]),
       body: _error != null
-          ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load this', text: _error!, action: 'Try again', onAction: () {
-              setState(() => _error = null);
-              _run();
-            })
+          ? LoadFailed(onRetry: _retry, other: EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load this', text: _error!, action: 'Try again', onAction: _retry))
           : _items == null
               ? const Center(child: CircularProgressIndicator())
               : _items!.isEmpty
@@ -113,6 +129,27 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
   @override
   void initState() {
     super.initState();
+    Offline.back.addListener(_cameBack);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    Offline.back.removeListener(_cameBack);
+    super.dispose();
+  }
+
+  /// The connection is back (core/offline.dart): shipments that could not load load now, by themselves.
+  void _cameBack() {
+    if (mounted && _error != null) _retry();
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _load();
+  }
+
+  void _load() {
     Api.get('/account/shipments/').then((j) {
       if (mounted) setState(() => _rows = (((j as Map)['shipments'] as List?) ?? []).map((e) => Shipment.fromJson(e as Map<String, dynamic>)).toList());
     }).catchError((Object e) {
@@ -126,7 +163,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
       backgroundColor: C.s50,
       appBar: pageBar('My Shipments'),
       body: _error != null
-          ? EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your shipments', text: _error!)
+          ? LoadFailed(onRetry: _retry, other: EmptyState(icon: Icons.wifi_off_rounded, title: 'Could not load your shipments', text: _error!, action: 'Try again', onAction: _retry))
           : _rows == null
               ? const Center(child: CircularProgressIndicator())
               : _rows!.isEmpty

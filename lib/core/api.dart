@@ -15,10 +15,13 @@ const kApiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://a
 final kSite = kApiBase.replaceFirst(RegExp(r'/api/?$'), '');
 
 class ApiException implements Exception {
-  ApiException(this.status, this.message, [this.body]);
+  ApiException(this.status, this.message, [this.body, this.unreachable = false]);
   final int status;
   final String message;
   final Map<String, dynamic>? body;
+
+  /// AFFHAN could not be reached at all: no connection (core/offline.dart). A slow answer is not this.
+  final bool unreachable;
   @override
   String toString() => message;
 }
@@ -45,28 +48,10 @@ abstract final class Api {
 
   /// A read. A connection that fails is tried once more on a fresh one first: the one kept open can be dead after the
   /// phone changed networks or slept, which showed "Could not reach AFFHAN" with the internet working (the owner,
-  /// 2026-12-05). With no connection at all, the copy kept of this read (core/offline.dart), and the offline note.
-  /// [copyAs] keeps the copy under a screen's own name where the same address answers differently each time (a feed's
-  /// random draw); [keep] false keeps none.
-  static Future<dynamic> get(String path,
-      {Map<String, String>? query, Duration timeout = const Duration(seconds: 15), String? copyAs, bool keep = true}) async {
-    final url = uri(path, query);
-    final asked = token;
-    final http.Response res;
-    try {
-      res = await _call(() => _client.get(url, headers: _headers()).timeout(timeout), retry: true);
-    } on ApiException catch (e) {
-      if (e.status != 0) rethrow;
-      Offline.wentOffline();
-      final copy = keep ? await Offline.read(path, url, asked, copyAs) : null;
-      if (copy != null) return copy;
-      rethrow;
-    }
-    Offline.cameBack();
-    final body = _decode(res);
-    if (keep) unawaited(Offline.save(path, url, asked, res.body, copyAs));
-    return body;
-  }
+  /// 2026-12-05). No connection at all makes the app offline (core/offline.dart): the screen says so, and loads by
+  /// itself once the connection is back.
+  static Future<dynamic> get(String path, {Map<String, String>? query, Duration timeout = const Duration(seconds: 15)}) =>
+      _send(() => _client.get(uri(path, query), headers: _headers()).timeout(timeout), retry: true);
 
   static Future<dynamic> post(String path, [Object? body]) =>
       _send(() => _client.post(uri(path), headers: _headers(json: true), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 20)));
@@ -88,7 +73,18 @@ abstract final class Api {
         return http.Response.fromStream(streamed);
       });
 
-  static Future<dynamic> _send(Future<http.Response> Function() call) async => _decode(await _call(call));
+  /// Any call: AFFHAN answering makes the app online, a call that can't connect makes it offline (core/offline.dart).
+  static Future<dynamic> _send(Future<http.Response> Function() call, {bool retry = false}) async {
+    final http.Response res;
+    try {
+      res = await _call(call, retry: retry);
+    } on ApiException catch (e) {
+      if (e.unreachable) Offline.wentOffline();
+      rethrow;
+    }
+    Offline.cameBack();
+    return _decode(res);
+  }
 
   /// The call, or an ApiException with status 0 when AFFHAN could not be reached. A read may try once more on a fresh
   /// connection; a send never (it might arrive twice).
@@ -99,9 +95,9 @@ abstract final class Api {
       } on TimeoutException {
         throw ApiException(0, 'AFFHAN is taking too long to answer. Check your connection and try again.');
       } on SocketException {
-        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
+        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.', null, true);
       } on http.ClientException {
-        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.');
+        if (!retry || attempt > 0) throw ApiException(0, 'Could not reach AFFHAN. Check your connection and try again.', null, true);
       }
       await Future<void>.delayed(const Duration(milliseconds: 350));
     }

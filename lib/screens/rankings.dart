@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/no_internet.dart';
 import '../widgets/refresh.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
@@ -76,14 +78,33 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 900) _next();
     });
+    _loadFamilies();
+    Offline.back.addListener(_cameBack);
+    _next();
+  }
+
+  void _loadFamilies() {
     Catalogue.tree().then((t) {
       if (mounted) setState(() => _families = t.where((n) => !n.promotedCopy && isGridEligibleRoot(n)).toList());
     });
-    _next();
+  }
+
+  /// The connection is back (core/offline.dart): what could not load loads now, by itself.
+  void _cameBack() {
+    if (!mounted) return;
+    if (_families.isEmpty) _loadFamilies();
+    if (_error == null) return;
+    if (_items.isEmpty) {
+      _reset();
+    } else {
+      setState(() => _error = null);
+      _next();
+    }
   }
 
   @override
   void dispose() {
+    Offline.back.removeListener(_cameBack);
     _scroll.dispose();
     super.dispose();
   }
@@ -200,17 +221,22 @@ class _TopRankingScreenState extends State<TopRankingScreen> {
           if (_error != null && _items.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.4, color: Colors.white)),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(foregroundColor: _cream, side: const BorderSide(color: _cream)),
-                    onPressed: () => _reset(),
-                    child: const Text('Try again'),
-                  ),
-                ]),
+              // No connection: the no-internet card, and the list loads by itself once it is back (_cameBack).
+              child: LoadFailed(
+                card: true,
+                onRetry: () => _reset(),
+                other: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.4, color: Colors.white)),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: _cream, side: const BorderSide(color: _cream)),
+                      onPressed: () => _reset(),
+                      child: const Text('Try again'),
+                    ),
+                  ]),
+                ),
               ),
             )
           else

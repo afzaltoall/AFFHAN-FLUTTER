@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../core/session.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -19,6 +20,9 @@ class NetImg extends StatelessWidget {
   /// Multiplied into its grey tile, as the website's PhoneProductCard: a shot on white stays on the tile.
   final bool blend;
 
+  /// Pictures that could not load: asked for again when the connection is back (core/offline.dart).
+  static final _failed = <String>{};
+
   @override
   Widget build(BuildContext context) {
     final src = cdnUrl(url, cdnWidth(width, MediaQuery.devicePixelRatioOf(context)));
@@ -26,13 +30,22 @@ class NetImg extends StatelessWidget {
     if (src == null) return ClipRRect(borderRadius: BorderRadius.circular(radius), child: empty);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: CachedNetworkImage(
-        imageUrl: src,
-        fit: fit,
-        fadeInDuration: const Duration(milliseconds: 120),
-        // No colour blending: the website's multiply left pictures blank on the phone (the owner, 2026-10-16).
-        placeholder: (_, _) => Container(color: C.tile),
-        errorWidget: (_, _, _) => empty,
+      // A picture that failed (offline) is a new one once the connection is back, so it loads; the others keep their
+      // key and stay as they are.
+      child: ValueListenableBuilder<int>(
+        valueListenable: Offline.back,
+        builder: (context, back, _) => CachedNetworkImage(
+          key: ValueKey(_failed.contains(src) ? '$src#$back' : src),
+          imageUrl: src,
+          fit: fit,
+          fadeInDuration: const Duration(milliseconds: 120),
+          // No colour blending: the website's multiply left pictures blank on the phone (the owner, 2026-10-16).
+          placeholder: (_, _) => Container(color: C.tile),
+          errorWidget: (_, _, _) {
+            _failed.add(src);
+            return empty;
+          },
+        ),
       ),
     );
   }
